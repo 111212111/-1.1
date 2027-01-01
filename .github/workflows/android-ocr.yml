@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-ocr-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -51,8 +55,22 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Cache PP-OCRv6 model assets
+        uses: actions/cache@v4
+        with:
+          path: ocr-sdk/src/main/assets/models
+          key: ${{ runner.os }}-pp-ocrv6-${{ hashFiles('scripts/fetch_models.sh') }}
+
       - name: Fetch offline OCR models
-        run: bash scripts/fetch_models.sh
+        run: |
+          if [[ ! -s ocr-sdk/src/main/assets/models/tiny/det.onnx ||
+                ! -s ocr-sdk/src/main/assets/models/tiny/rec.onnx ||
+                ! -s ocr-sdk/src/main/assets/models/small/det.onnx ||
+                ! -s ocr-sdk/src/main/assets/models/small/rec.onnx ]]; then
+            bash scripts/fetch_models.sh
+          else
+            echo "Using cached PP-OCRv6 Tiny and Small model assets"
+          fi
 
       - name: Run unit tests
         run: gradle --no-daemon :ocr-sdk:testDebugUnitTest
