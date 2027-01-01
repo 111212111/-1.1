@@ -139,6 +139,35 @@ class StockOcrTsvTest {
     }
 
     @Test
+    fun mapsExplicitDateAndBoardFieldsToFirstFiveColumns() {
+        val result = StockOcrResult(
+            id = "board",
+            sourceApp = StockApp.EAST_MONEY,
+            imageWidth = 500,
+            imageHeight = 300,
+            fields = StockFields(
+                stockName = "测试股票",
+                stockCode = "600000",
+                tradeDate = "2027-01-02",
+                isFirstBoard = "是",
+                boardHeight = "1"
+            ),
+            detections = emptyList(),
+            auctionChart = null,
+            warnings = emptyList(),
+            confidence = 0.95f,
+            usedFallbackModel = false,
+            elapsedMs = 10
+        )
+        val row = StockOcrTsv.encode(StockOcrBatchResult(listOf(result))).lines()[1].split('\t')
+        assertEquals("2027-01-02", row[0])
+        assertEquals("测试股票", row[1])
+        assertEquals("600000", row[2])
+        assertEquals("是", row[3])
+        assertEquals("1", row[4])
+    }
+
+    @Test
     fun exportsHeaderlessRowsAndSanitizesCellSeparators() {
         val result = StockOcrResult(
             id = "sample",
