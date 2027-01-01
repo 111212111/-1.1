@@ -20,25 +20,9 @@ data class AuctionChartTrace(
     val warnings: List<String>
 )
 
-enum class StockApp {
-    AUTO,
-    TONG_HUASHUN,
-    EAST_MONEY
-}
-
-enum class OcrModelProfile {
-    TINY,
-    SMALL,
-    TINY_WITH_SMALL_FALLBACK
-}
-
-enum class OcrRegion {
-    HEADER,
-    CHART,
-    QUOTE_PANEL,
-    ORDER_BOOK,
-    OTHER
-}
+enum class StockApp { AUTO, TONG_HUASHUN, EAST_MONEY }
+enum class OcrModelProfile { TINY, SMALL, TINY_WITH_SMALL_FALLBACK }
+enum class OcrRegion { HEADER, CHART, QUOTE_PANEL, ORDER_BOOK, OTHER }
 
 data class StockOcrConfig(
     val modelProfile: OcrModelProfile = OcrModelProfile.TINY_WITH_SMALL_FALLBACK,
@@ -55,18 +39,11 @@ data class StockOcrConfig(
     }
 }
 
-data class StockImage(
-    val id: String,
-    val bitmap: Bitmap
-)
+data class StockImage(val id: String, val bitmap: Bitmap)
 
 data class TextDetection(
-    val text: String,
-    val confidence: Float,
-    val left: Int,
-    val top: Int,
-    val right: Int,
-    val bottom: Int,
+    val text: String, val confidence: Float,
+    val left: Int, val top: Int, val right: Int, val bottom: Int,
     val region: OcrRegion = OcrRegion.OTHER
 ) {
     val centerX: Float get() = (left + right) / 2f
@@ -103,10 +80,9 @@ data class StockFields(
     val auctionTime: String? = null
 )
 
-data class StockOcrBatchResult(
-    val results: List<StockOcrResult>
-) {
+data class StockOcrBatchResult(val results: List<StockOcrResult>) {
     fun toJson(): String = StockOcrJson.encode(this)
+    fun toTsv(includeHeader: Boolean = true): String = StockOcrTsv.encode(this, includeHeader)
 }
 
 class StockOcrException(message: String, cause: Throwable? = null) : Exception(message, cause)
