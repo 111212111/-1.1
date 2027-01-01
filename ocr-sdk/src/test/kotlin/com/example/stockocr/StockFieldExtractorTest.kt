@@ -55,6 +55,30 @@ class StockFieldExtractorTest {
         assertEquals(listOf("10.52"), fields.askPrices)
     }
 
+    @Test
+    fun extractsAuctionAndMarketMetricsOnlyWhenLabelsArePresent() {
+        val items = listOf(
+            detection("量比", 300, 80), detection("1.35", 390, 80),
+            detection("竞价额", 300, 110), detection("1250万", 390, 110),
+            detection("换手率", 300, 140), detection("2.6%", 390, 140),
+            detection("流通市值", 300, 170), detection("38.5亿", 390, 170),
+            detection("涨停次日开盘", 20, 220), detection("-1.25%", 180, 220)
+        )
+        val (fields, _) = extractor.extract(items, 600, 400)
+        assertEquals("1.35", fields.volumeRatio)
+        assertEquals("1250", fields.auctionAmountWan)
+        assertEquals("2.6%", fields.auctionTurnoverRate)
+        assertEquals("38.5", fields.floatMarketCapYi)
+        assertEquals("-1.25%", fields.nextDayOpenChangePercent)
+    }
+
+    @Test
+    fun doesNotUseAnUnlabelledPercentAsChangePercent() {
+        val items = listOf(detection("自选股", 10, 10), detection("+9.99%", 300, 100))
+        val (fields, _) = extractor.extract(items, 500, 300)
+        assertEquals(null, fields.changePercent)
+    }
+
     private fun detection(text: String, x: Int, y: Int) =
         TextDetection(text, 0.95f, x, y, x + 70, y + 20)
 }
