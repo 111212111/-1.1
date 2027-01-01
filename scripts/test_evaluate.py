@@ -1,6 +1,6 @@
 import unittest
 
-from evaluate import FIELD_KEYS, evaluate, field_text
+from evaluate import FIELD_KEYS, evaluate, evaluate_chart, field_text
 
 
 def labeled(image_id, **overrides):
@@ -17,9 +17,7 @@ class EvaluatorTests(unittest.TestCase):
             "fields": labeled("present", stockCode="000001")["fields"],
             "confidence": 0.95,
         }]
-
         metrics = evaluate(labels, predictions)
-
         self.assertEqual(metrics["image_count"], 2)
         self.assertEqual(metrics["exact_images"], 1)
         self.assertEqual(metrics["field_count"], 2 * len(FIELD_KEYS))
@@ -32,9 +30,7 @@ class EvaluatorTests(unittest.TestCase):
             "id": "one",
             "fields": labeled("one", stockCode="00001", stockName="平安银行")["fields"],
         }]
-
         metrics = evaluate(labels, predictions)
-
         self.assertEqual(metrics["edits"], 1)
         self.assertEqual(metrics["reference_characters"], 10)
 
@@ -48,6 +44,44 @@ class EvaluatorTests(unittest.TestCase):
     def test_duplicate_ids_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "Duplicate image id"):
             evaluate([labeled("same"), labeled("same")], [])
+
+    def test_chart_curve_and_bar_metrics_use_nearest_x_sample(self):
+        labels = [dict(labeled("chart"), auctionChart={
+            "linePoints": [{"x": 0.2, "y": 0.4}, {"x": 0.8, "y": 0.7}],
+            "bars": [{"x": 0.25, "color": "RED", "height": 0.3},
+                     {"x": 0.75, "color": "GREEN", "height": 0.5}],
+        })]
+        predictions = [dict(labeled("chart"), auctionChart={"samples": [
+            {"x": 0.2, "lineY": 0.41, "barColor": "RED", "barHeight": 0.31},
+            {"x": 0.8, "lineY": 0.69, "barColor": "GREEN", "barHeight": 0.49},
+        ]})]
+        chart = evaluate(labels, predictions)["chart"]
+        self.assertEqual(chart["line_points"], 2)
+        self.assertEqual(chart["line_within_tolerance"], 2)
+        self.assertAlmostEqual(chart["line_mae"], 0.01, places=5)
+        self.assertEqual(chart["bar_color_correct"], 2)
+        self.assertAlmostEqual(chart["bar_height_mae"], 0.01, places=5)
+
+    def test_missing_chart_counts_as_missing_curve_and_bars(self):
+        labels = [dict(labeled("chart"), auctionChart={
+            "linePoints": [{"x": 0.5, "y": 0.5}],
+            "bars": [{"x": 0.5, "color": "RED", "height": 0.4}],
+        })]
+        chart = evaluate(labels, [labeled("chart")])["chart"]
+        self.assertEqual(chart["line_missing"], 1)
+        self.assertEqual(chart["line_mae"], 1.0)
+        self.assertEqual(chart["bar_missing"], 1)
+        self.assertEqual(chart["bar_color_accuracy"], 0.0)
+
+    def test_chart_metrics_are_not_fabricated_without_chart_annotations(self):
+        chart = evaluate([labeled("plain")], [labeled("plain")])["chart"]
+        self.assertEqual(chart["line_points"], 0)
+        self.assertIsNone(chart["line_mae"])
+        self.assertEqual(chart["bars"], 0)
+
+    def test_invalid_chart_annotation_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "finite normalized"):
+            evaluate_chart({"linePoints": [{"x": float("nan"), "y": 0.5}]}, None)
 
 
 if __name__ == "__main__":
