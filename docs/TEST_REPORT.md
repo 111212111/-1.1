@@ -5,7 +5,7 @@ Date: 2027-01-01
 
 ## Verified in GitHub Actions
 
-- Python OCR-evaluation regression suite: **8 tests passed**, including chart-curve MAE, 3% tolerance, bar color/height, and missing-chart accounting.
+- Python OCR-evaluation regression suite: **10 tests passed**, including chart-curve MAE, 3% tolerance, bar color/height, and missing-chart accounting.
 - Android unit tests: **20 passed, 0 failed, 0 ignored** (3 field-extractor, 5 CTC-decoder, 2 field-catalog, 5 PP-OCRv6 input-geometry, 5 auction-chart pixel-analysis tests).
 - PP-OCRv6 Tiny and Small detector/recognizer assets downloaded and packaged.
 - `:ocr-sdk:assembleRelease` produced the AAR; `:app:assembleDebug` produced separate ABI-specific Demo APKs.
