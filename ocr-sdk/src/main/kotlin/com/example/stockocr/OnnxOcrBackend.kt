@@ -98,7 +98,7 @@ internal class OnnxOcrBackend(
         val input = OnnxTensor.createTensor(environment, FloatBuffer.wrap(pixels), shape)
         try {
             session.run(mapOf(session.inputNames.first() to input)).use { result ->
-                val output = result[0].value as? OnnxTensor
+                val output = result[0] as? OnnxTensor
                     ?: throw StockOcrException("Detection model returned a non-tensor output")
                 val info = output.info as TensorInfo
                 val dims = info.shape
@@ -149,7 +149,7 @@ internal class OnnxOcrBackend(
         )
         try {
             session.run(mapOf(session.inputNames.first() to input)).use { result ->
-                val output = result[0].value as? OnnxTensor
+                val output = result[0] as? OnnxTensor
                     ?: throw StockOcrException("Recognition model returned a non-tensor output")
                 val info = output.info as TensorInfo
                 val timeSteps = info.shape[info.shape.size - 2].toInt()
