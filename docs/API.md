@@ -29,7 +29,7 @@ try {
 
 `StockOcrEngine.getFieldCatalog()` returns the stable 36-column field catalog from the current engine specification. Each entry includes its index, JSON/API key, Chinese column name, source, and handling owner. `OCR_VISIBLE` fields may be extracted from screenshots; `DETERMINISTIC_DERIVED` fields are calculated only from confirmed raw values; `ENGINE_REQUIRED`, `USER_INPUT`, and `POST_CLOSE` fields are deliberately not filled by the OCR module. In particular, this SDK does not decide official patterns, condition judgments, fake-order judgments, Primary/Secondary codes, or morning tiers.
 
-## Result contract (schema 1.1)
+## Result contract (schema 1.2)
 
 Each result contains the source app guess, source image dimensions, normalized fields, text boxes with confidence and coarse region labels, warnings, an aggregate heuristic confidence, fallback usage, and elapsed milliseconds. Numeric fields are decimal strings without locale separators; `changePercent` includes `%`. Unknown values are JSON `null`. Confidence is a ranking signal, not a calibrated probability. This SDK extracts visible text and fields; it does not calculate trading signals or recommend trades.
 
@@ -54,3 +54,8 @@ This output is raw pixel geometry only. It does not convert curve coordinates to
 The evaluator accepts an optional `auctionChart` label per image. `linePoints` contains manually sampled normalized coordinates `{x, y}`; `bars` contains manually annotated `{x, color, height}` samples, where color is RED, GREEN, or NONE. Coordinates and heights are relative to the chart rectangle and range from 0 to 1.
 
 The evaluator matches each annotation to the nearest predicted x sample and reports curve vertical mean absolute error (MAE), percentage within 3% of chart height, missing curve points, bar color accuracy, bar height MAE, and missing bars. Chart metrics remain separate from OCR field accuracy and whole-image exact match.
+
+
+## Demo app history
+
+Recognition batches are stored locally on the device. The history list summarizes the batch, and its detail view can display all 36 TSV columns for each stock or inspect individual screenshots, including recognized text boxes, confidence, Tiny/Small fallback usage, auction-chart trace coverage, and warnings. A historical batch can be switched back to its TSV or JSON output. No server or screenshot upload is used.
