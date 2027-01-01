@@ -1,7 +1,7 @@
 [
   {
     "id": "replace-with-the-stable-image-id",
-    "sourceApp": "TONG_HUASHUN or EAST_MONEY",
+    "sourceApp": "AUTO",
     "fields": {
       "stockCode": null,
       "stockName": null,
