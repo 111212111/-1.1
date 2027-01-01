@@ -23,7 +23,7 @@ try {
 }
 ```
 
-`StockOcrEngine.recognizeFiles` accepts readable local image files and disposes its decoded bitmaps. For `recognize`, bitmap ownership remains with the caller. The caller must provide 1–40 unique image IDs and recycle the bitmaps when finished. The demo groups images by phase: two East Money morning screenshots and two Tonghuashun closing screenshots per stock, for 1–10 stocks per batch. Images are joined by six-digit stock code, with normalized stock name as a fallback key. JSON retains each per-image result and includes a grouped stock summary; TSV emits one row per stock. Auction change comes from morning images and close change comes from closing images. Conflicting values and incomplete two-image phase groups are reported in grouped warnings.
+`StockOcrEngine.recognizeFiles` accepts readable local image files and disposes its decoded bitmaps. For `recognize`, bitmap ownership remains with the caller. The caller must provide 1–40 unique image IDs and recycle the bitmaps when finished. The demo supports morning-only, closing-only, or combined batches. For each selected phase, provide two screenshots per stock: East Money for morning and Tonghuashun for closing. Each phase supports 1–10 stocks independently; when both phases are included, their stock counts do not need to match. Images are joined by six-digit stock code, with normalized stock name as a fallback key. JSON retains each per-image result and includes a grouped stock summary; TSV emits one row per stock. Auction change comes from morning images and close change comes from closing images. Incomplete two-image groups are warned only for phases actually included in the batch.
 
 ## Field catalog (36.1)
 
