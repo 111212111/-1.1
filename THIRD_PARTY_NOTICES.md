@@ -4,5 +4,5 @@
 - ONNX Runtime Android is provided by Microsoft and included through Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.21.1`, under the MIT license. Consult the dependency's packaged notices before redistribution.
 
 - Official PaddleOCR Android SDK Kotlin implementation is vendored from `PaddlePaddle/PaddleOCR` at commit `5cf92330404ea5860077b488557bdce2268e980e`, under Apache-2.0. Original PaddlePaddle copyright and license headers are retained in the vendored source files. Source: `https://github.com/PaddlePaddle/PaddleOCR/tree/5cf92330404ea5860077b488557bdce2268e980e/deploy/ppocr-android`.
-- OpenCV Android is included as `com.quickbirdstudios:opencv:4.5.3`; consult the packaged OpenCV and artifact notices for redistribution terms.
+- OpenCV Android is included from the official OpenCV Maven Central AAR as `org.opencv:opencv:4.12.0`, under Apache-2.0. The SDK initializes it through `OpenCVLoader.initLocal()`. OpenCV 4.12.0 includes Android native-library updates for 16 KB page-size support; final APK native ELF alignment is checked in CI. Source: `https://github.com/opencv/opencv`, artifact: `https://central.sonatype.com/artifact/org.opencv/opencv/4.12.0`.
 - Kotlin coroutines Android is included as `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0`, under the Apache-2.0 license.
