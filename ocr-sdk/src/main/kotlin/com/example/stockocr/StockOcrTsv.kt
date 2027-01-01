@@ -27,6 +27,7 @@ object StockOcrTsv {
                 "limitUpCountOneYear" to stock.fields.limitUpCountOneYear,
                 "nextDayOpenChangePercent" to stock.fields.nextDayOpenChangePercent,
                 "nextDayCloseChangePercent" to stock.fields.nextDayCloseChangePercent,
+                "remarks" to stock.warnings.joinToString("；"),
                 "capitalStrength" to derivedCapitalStrength(stock.fields.volumeRatio, stock.fields.auctionTurnoverRate)
             )
             val values = columns.map { column -> escape(knownValues[column.key].orEmpty()) }
