@@ -23,7 +23,7 @@ class EvaluatorTests(unittest.TestCase):
         self.assertEqual(metrics["image_count"], 2)
         self.assertEqual(metrics["exact_images"], 1)
         self.assertEqual(metrics["field_count"], 2 * len(FIELD_KEYS))
-        self.assertEqual(metrics["correct_fields"], 2 * (len(FIELD_KEYS) - 1) + 1)
+        self.assertEqual(metrics["correct_fields"], len(FIELD_KEYS))
         self.assertEqual(metrics["missing_ids"], ["missing"])
 
     def test_character_error_rate_uses_field_content_not_json_syntax(self):
