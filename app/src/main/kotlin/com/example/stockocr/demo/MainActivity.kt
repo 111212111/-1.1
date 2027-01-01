@@ -211,18 +211,26 @@ class MainActivity : ComponentActivity() {
     private fun historyStore() = getSharedPreferences("stock_ocr_history", MODE_PRIVATE)
 
     private fun summarize(json: String): JSONObject {
-        val results = JSONObject(json).optJSONArray("results") ?: JSONArray()
+        val root = JSONObject(json)
+        val results = root.optJSONArray("results") ?: JSONArray()
+        val stocks = root.optJSONArray("stocks")
         val names = mutableListOf<String>()
         val sources = linkedSetOf<String>()
         var warnings = 0
         var confidenceTotal = 0.0
         var elapsedTotal = 0L
+        val summaryItems = stocks ?: results
+        for (i in 0 until summaryItems.length()) {
+            val item = summaryItems.optJSONObject(i) ?: continue
+            val fields = item.optJSONObject("fields") ?: JSONObject()
+            val name = item.optString("stockName").takeUnless { it.isBlank() || it == "null" }
+                ?: fields.optString("stockName").takeUnless { it.isBlank() || it == "null" } ?: "未识别名称"
+            val code = item.optString("stockCode").takeUnless { it.isBlank() || it == "null" }
+                ?: fields.optString("stockCode").takeUnless { it.isBlank() || it == "null" } ?: "代码缺失"
+            names += "$name($code)"
+        }
         for (i in 0 until results.length()) {
             val item = results.optJSONObject(i) ?: continue
-            val fields = item.optJSONObject("fields") ?: JSONObject()
-            val name = fields.optString("stockName").takeUnless { it.isBlank() || it == "null" } ?: "未识别名称"
-            val code = fields.optString("stockCode").takeUnless { it.isBlank() || it == "null" } ?: "代码缺失"
-            names += "$name($code)"
             sources += when (item.optString("sourceApp")) {
                 "TONG_HUASHUN" -> "同花顺"
                 "EAST_MONEY" -> "东方财富"
@@ -232,6 +240,7 @@ class MainActivity : ComponentActivity() {
             confidenceTotal += item.optDouble("confidence", 0.0)
             elapsedTotal += item.optLong("elapsedMs", 0L)
         }
+        if (stocks != null) sources.clear().also { sources += "东方财富早盘 / 同花顺收盘" }
         return JSONObject()
             .put("stockSummary", names.joinToString("、"))
             .put("sourceSummary", sources.joinToString(" / "))
