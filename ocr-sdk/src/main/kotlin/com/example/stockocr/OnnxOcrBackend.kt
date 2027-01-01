@@ -144,7 +144,7 @@ internal class OnnxOcrBackend(
                 val classes = info.shape.last().toInt()
                 val logits = FloatArray(timeSteps * classes)
                 output.floatBuffer.get(logits)
-                return ctcDecode(logits, timeSteps, classes, dictionary)
+                return CtcDecoder.decode(logits, timeSteps, classes, dictionary)
             }
         } finally {
             input.close()
@@ -262,49 +262,6 @@ internal class OnnxOcrBackend(
         val width = (box.right - left).coerceIn(1, bitmap.width - left)
         val height = (box.bottom - top).coerceIn(1, bitmap.height - top)
         return Bitmap.createBitmap(bitmap, left, top, width, height)
-    }
-
-    private fun ctcDecode(
-        logits: FloatArray,
-        timeSteps: Int,
-        classes: Int,
-        dictionary: List<String>
-    ): Pair<String, Float> {
-        val text = StringBuilder()
-        var previous = -1
-        var confidenceTotal = 0f
-        var emitted = 0
-        for (step in 0 until timeSteps) {
-            val offset = step * classes
-            var best = 0
-            var bestValue = Float.NEGATIVE_INFINITY
-            for (classIndex in 0 until classes) {
-                val value = logits[offset + classIndex]
-                if (value > bestValue) {
-                    best = classIndex
-                    bestValue = value
-                }
-            }
-            if (best != 0 && best != previous) {
-                val token = dictionary.getOrNull(best - 1)
-                if (token != null) {
-                    text.append(token)
-                    var sum = 0.0
-                    for (classIndex in 0 until classes) {
-                        sum += kotlin.math.exp((logits[offset + classIndex] - bestValue).toDouble())
-                    }
-                    val probability = if (bestValue in 0f..1f && sum in 0.95..1.05) {
-                        bestValue
-                    } else {
-                        (1.0 / sum).toFloat()
-                    }
-                    confidenceTotal += probability
-                    emitted++
-                }
-            }
-            previous = best
-        }
-        return text.toString() to if (emitted == 0) 0f else confidenceTotal / emitted
     }
 
     override fun close() {
