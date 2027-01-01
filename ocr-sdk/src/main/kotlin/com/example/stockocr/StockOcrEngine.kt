@@ -3,11 +3,12 @@ package com.example.stockocr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import com.paddle.ocr.EngineConfig
 import com.paddle.ocr.PaddleOCR
 import com.paddle.ocr.PaddleOCRConfig
 import com.paddle.ocr.model.OCRRunResult
-import com.paddle.ocr.util.OpenCVUtils
+import org.opencv.android.OpenCVLoader
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -187,7 +188,21 @@ class StockOcrEngine private constructor(
             profile: String,
             threads: Int
         ): PaddleOCR {
-            check(OpenCVUtils.init(context)) { "Unable to initialize OpenCV native runtime" }
+            val openCvLoaded = try {
+                OpenCVLoader.initLocal()
+            } catch (error: UnsatisfiedLinkError) {
+                throw IllegalStateException(
+                    "OpenCV native load failed: ${error.message}; " +
+                        "supportedAbis=${Build.SUPPORTED_ABIS.joinToString()}; " +
+                        "nativeLibraryDir=${context.applicationInfo.nativeLibraryDir}",
+                    error
+                )
+            }
+            check(openCvLoaded) {
+                "OpenCVLoader.initLocal() returned false; " +
+                    "supportedAbis=${Build.SUPPORTED_ABIS.joinToString()}; " +
+                    "nativeLibraryDir=${context.applicationInfo.nativeLibraryDir}"
+            }
             val root = "models/$profile/"
             return runBlocking {
                 PaddleOCR.create(
