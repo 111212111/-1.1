@@ -49,6 +49,11 @@ class CtcDecoderTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsDictionaryAndModelClassMismatch() {
+        CtcDecoder.decode(floatArrayOf(0f, 1f, 2f), 1, 3, listOf("A"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsMismatchedTensorShape() {
         CtcDecoder.decode(floatArrayOf(0f, 1f), 2, 2, listOf("A"))
     }
