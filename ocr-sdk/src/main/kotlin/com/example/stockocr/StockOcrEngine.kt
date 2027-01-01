@@ -3,15 +3,35 @@ package com.example.stockocr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.paddle.ocr.EngineConfig
+import com.paddle.ocr.PaddleOCR
+import com.paddle.ocr.PaddleOCRConfig
+import com.paddle.ocr.model.OCRRunResult
+import com.paddle.ocr.util.OpenCVUtils
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
+/**
+ * Stock-specific adapter over the official PaddleOCR Android SDK.
+ *
+ * The public API remains synchronous for compatibility. Call it from a worker
+ * thread; the underlying PaddleOCR SDK dispatches model loading and inference to IO.
+ */
 class StockOcrEngine private constructor(
     context: Context,
     private val config: StockOcrConfig
 ) : AutoCloseable {
-    private val backend = OnnxOcrBackend(context, config.cpuThreads)
+    private val appContext = context.applicationContext
+    private val primaryProfile = when (config.modelProfile) {
+        OcrModelProfile.SMALL -> "small"
+        OcrModelProfile.TINY, OcrModelProfile.TINY_WITH_SMALL_FALLBACK -> "tiny"
+    }
+    private val primaryOcr: PaddleOCR = createPaddleEngine(appContext, primaryProfile, config.cpuThreads)
+    @Volatile private var fallbackOcr: PaddleOCR? = null
     private val regions = StockRegionLocator()
     private val extractor = StockFieldExtractor()
     private val chartAnalyzer = AuctionChartAnalyzer()
@@ -42,38 +62,47 @@ class StockOcrEngine private constructor(
             }
             recognize(bitmaps)
         } finally {
-            bitmaps.forEach { it.bitmap.recycle() }
+            bitmaps.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
         }
     }
 
     private fun recognizeOne(image: StockImage): StockOcrResult {
         val started = System.nanoTime()
         require(!image.bitmap.isRecycled) { "Bitmap ${image.id} is recycled" }
-        val primaryProfile = when (config.modelProfile) {
-            OcrModelProfile.SMALL -> "small"
-            OcrModelProfile.TINY, OcrModelProfile.TINY_WITH_SMALL_FALLBACK -> "tiny"
-        }
-        var detections = backend.detectAndRecognize(image.bitmap, primaryProfile)
-        var fallback = false
+
+        var raw = runOfficial(primaryOcr, image.bitmap)
+        var detections = raw.toStockDetections()
         var (fields, warnings) = extractor.extract(detections, image.bitmap.width, image.bitmap.height)
         var confidence = resultConfidence(detections, fields)
+        var fallback = false
+
         if (config.modelProfile == OcrModelProfile.TINY_WITH_SMALL_FALLBACK &&
             confidence < config.minimumFallbackConfidence
         ) {
-            detections = backend.detectAndRecognize(image.bitmap, "small")
+            val small = fallbackOcr ?: synchronized(this) {
+                fallbackOcr ?: createPaddleEngine(appContext, "small", config.cpuThreads)
+                    .also { fallbackOcr = it }
+            }
+            val smallRaw = runOfficial(small, image.bitmap)
+            val smallDetections = smallRaw.toStockDetections()
             val (smallFields, smallWarnings) = extractor.extract(
-                detections,
+                smallDetections,
                 image.bitmap.width,
                 image.bitmap.height
             )
-            val smallConfidence = resultConfidence(detections, smallFields)
+            val smallConfidence = resultConfidence(smallDetections, smallFields)
             if (smallConfidence > confidence) {
+                raw = smallRaw
+                detections = smallDetections
                 fields = smallFields
                 warnings = smallWarnings
                 confidence = smallConfidence
                 fallback = true
+            } else {
+                raw = raw
             }
         }
+
         val tagged = regions.label(detections, image.bitmap.width, image.bitmap.height)
         return StockOcrResult(
             id = image.id,
@@ -89,6 +118,27 @@ class StockOcrEngine private constructor(
             elapsedMs = ((System.nanoTime() - started) / 1_000_000.0).roundToInt().toLong()
         )
     }
+
+    private fun runOfficial(engine: PaddleOCR, bitmap: Bitmap): OCRRunResult =
+        runBlocking { engine.recognize(bitmap) }
+
+    private fun OCRRunResult.toStockDetections(): List<TextDetection> =
+        results.mapNotNull { item ->
+            val points = item.box.points
+            if (points.size != 4) return@mapNotNull null
+            val left = floor(points.minOf { it.x }.toDouble()).toInt().coerceAtLeast(0)
+            val top = floor(points.minOf { it.y }.toDouble()).toInt().coerceAtLeast(0)
+            val right = ceil(points.maxOf { it.x }.toDouble()).toInt().coerceAtLeast(left + 1)
+            val bottom = ceil(points.maxOf { it.y }.toDouble()).toInt().coerceAtLeast(top + 1)
+            if (item.text.isBlank()) null else TextDetection(
+                text = item.text,
+                confidence = item.confidence.coerceIn(0f, 1f),
+                left = left,
+                top = top,
+                right = right,
+                bottom = bottom
+            )
+        }
 
     private fun resultConfidence(detections: List<TextDetection>, fields: StockFields): Float {
         val textConfidence = if (detections.isEmpty()) 0f else {
@@ -119,12 +169,40 @@ class StockOcrEngine private constructor(
 
     @Synchronized
     override fun close() {
-        if (closed.compareAndSet(false, true)) backend.close()
+        if (closed.compareAndSet(false, true)) {
+            runBlocking {
+                try {
+                    primaryOcr.release()
+                } finally {
+                    fallbackOcr?.release()
+                    fallbackOcr = null
+                }
+            }
+        }
     }
 
     companion object {
         @JvmStatic
         fun getFieldCatalog(): List<StockFieldDefinition> = StockFieldCatalog.all
+
+        private fun createPaddleEngine(
+            context: Context,
+            profile: String,
+            threads: Int
+        ): PaddleOCR {
+            check(OpenCVUtils.init(context)) { "Unable to initialize OpenCV native runtime" }
+            val root = "models/$profile/"
+            return runBlocking {
+                PaddleOCR.create(
+                    context = context,
+                    config = PaddleOCRConfig(),
+                    engineConfig = EngineConfig(numThreads = threads),
+                    detModelAssetPath = root + "det.onnx",
+                    recModelAssetPath = root + "rec.onnx",
+                    recConfigAssetPath = root + "rec-inference.yml"
+                )
+            }
+        }
 
         @JvmStatic
         @JvmOverloads
