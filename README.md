@@ -20,7 +20,7 @@ Model files are shipped as Android assets in the APK/AAR and read from local sto
 
 ## Integration
 
-Add `ocr-sdk/` as an Android library module, then use the Kotlin API in [`docs/API.md`](docs/API.md). When consuming the AAR directly, also add the runtime dependencies: `com.microsoft.onnxruntime:onnxruntime-android:1.21.1`, `com.quickbirdstudios:opencv:4.5.3`, and `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0`. AAR files do not bundle Maven transitive dependencies. OCR must run off the main thread. The example app is a minimal local screenshot picker and JSON exporter.
+Add `ocr-sdk/` as an Android library module, then use the Kotlin API in [`docs/API.md`](docs/API.md). When consuming the AAR directly, also add the runtime dependencies: `com.microsoft.onnxruntime:onnxruntime-android:1.21.1`, `org.opencv:opencv:4.12.0`, and `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0`. AAR files do not bundle Maven transitive dependencies. OCR must run off the main thread. The example app is a minimal local screenshot picker and JSON exporter.
 
 ## Evaluation
 
