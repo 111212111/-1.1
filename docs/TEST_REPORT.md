@@ -5,7 +5,7 @@ Date: 2027-01-01
 
 ## Verified in GitHub Actions
 
-- Python OCR-evaluation regression suite passed.
+- Python OCR-evaluation regression suite: **8 tests passed**, including chart-curve MAE, 3% tolerance, bar color/height, and missing-chart accounting.
 - Android unit tests: **20 passed, 0 failed, 0 ignored** (3 field-extractor, 5 CTC-decoder, 2 field-catalog, 5 PP-OCRv6 input-geometry, 5 auction-chart pixel-analysis tests).
 - PP-OCRv6 Tiny and Small detector/recognizer assets downloaded and packaged.
 - `:ocr-sdk:assembleRelease` produced the AAR; `:app:assembleDebug` produced separate ABI-specific Demo APKs.
@@ -20,7 +20,7 @@ Date: 2027-01-01
 | Demo APK — armeabi-v7a | 47,718,955 bytes (about 45.5 MiB) |
 | OCR SDK AAR | 31,973,281 bytes (about 30.5 MiB) |
 
-The AAR packages both PP-OCRv6 Tiny and Small detector/recognizer weights, dictionaries, and inference configuration files. The chart trace is pixel geometry only: normalized curve coordinates, red/green bar color and height, coverage values, and warnings.
+The AAR packages both PP-OCRv6 Tiny and Small detector/recognizer weights, dictionaries, and inference configuration files. The chart trace is pixel geometry only: normalized curve coordinates, red/green bar color and height, coverage values, and warnings. The evaluation script now compares manually annotated curve points and bars separately from field and whole-image accuracy.
 
 ## Not yet measured
 
@@ -30,6 +30,6 @@ No Android phone/emulator runtime test has been completed. Cloud compilation and
 
 ## Required acceptance run
 
-Collect screenshots from both apps covering auction timelines, order-book layouts, and the East Money supplementary watchlist page. Annotate every visible target field and the chart curve/red-green bars. Run the evaluator and record device model, Android version, app versions, sample count, field exact match, character error rate, whole-image exact match, key-field exact match, chart curve vertical error, bar color/height metrics, confidence bins, missed/wrong/low-confidence counts, cold/warm latency, and model profile before release.
+Collect screenshots from both apps covering auction timelines, order-book layouts, and the East Money supplementary watchlist page. Annotate every visible target field and the chart curve/red-green bars. Run the evaluator and record device model, Android version, app versions, sample count, field exact match, character error rate, whole-image exact match, key-field exact match, chart curve MAE and within-3%-of-height rate, bar color accuracy and height MAE, confidence bins, missed/wrong/low-confidence counts, cold/warm latency, and model profile before release.
 
 Do not treat generated or synthetic screenshots as real-world validation.
