@@ -104,6 +104,14 @@ class StockFieldExtractorTest {
     }
 
     @Test
+    fun rejectsImpossibleCalendarDatesInsteadOfNormalizingThem() {
+        val items = listOf(detection("2027年2月31日", 10, 10))
+        val (fields, warnings) = extractor.extract(items, 500, 300)
+        assertEquals(null, fields.tradeDate)
+        assertEquals(true, warnings.contains("日期格式无效，未填入日期字段"))
+    }
+
+    @Test
     fun recognizesExplicitFirstBoardAsOneBoard() {
         val (fields, _) = extractor.extract(
             listOf(detection("首板", 100, 40)),
