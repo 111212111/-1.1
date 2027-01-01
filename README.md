@@ -1,6 +1,6 @@
 # Android A-share Screenshot OCR
 
-Offline Kotlin Android module and demo app built around the official PaddlePaddle PaddleOCR Android SDK, with PP-OCRv6 Tiny/Small ONNX models, for text/quote extraction from Tonghuashun and East Money auction timeline and order-book screenshots. The SDK offers PP-OCRv6 Tiny, Small, and Tiny-with-Small-fallback profiles, grouped recognition for 1–10 stocks (four screenshots per stock: two East Money morning screenshots and two Tonghuashun closing screenshots), coarse region labeling, field normalization, validation warnings, confidence ranking, and JSON output. Per-image results are retained, while TSV emits one row per stock code. It does not implement investment or trading analysis.
+Offline Kotlin Android module and demo app built around the official PaddlePaddle PaddleOCR Android SDK, with PP-OCRv6 Tiny/Small ONNX models, for text/quote extraction from Tonghuashun and East Money auction timeline and order-book screenshots. The SDK offers PP-OCRv6 Tiny, Small, and Tiny-with-Small-fallback profiles, grouped recognition for 1–10 stocks per selected phase (two East Money screenshots per stock for morning runs, and/or two Tonghuashun screenshots per stock for closing runs; either phase can run independently), coarse region labeling, field normalization, validation warnings, confidence ranking, and JSON output. Per-image results are retained, while TSV emits one row per stock code. It does not implement investment or trading analysis.
 
 ## Build and run
 
