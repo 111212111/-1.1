@@ -1,6 +1,7 @@
 package com.example.stockocr.demo
 
 import android.content.Intent
+import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -19,6 +20,11 @@ import com.example.stockocr.StockImage
 import com.example.stockocr.StockOcrConfig
 import com.example.stockocr.StockOcrEngine
 import java.io.OutputStreamWriter
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
@@ -93,6 +99,10 @@ class MainActivity : ComponentActivity() {
             text = "保存 36 列 TSV 文件"
             setOnClickListener { saveTsv() }
         })
+        content.addView(Button(this).apply {
+            text = "历史识别记录"
+            setOnClickListener { showHistory() }
+        })
         progress = ProgressBar(this).apply { visibility = ProgressBar.GONE }
         content.addView(progress)
         output = TextView(this).apply {
@@ -143,6 +153,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     jsonResult = json
                     tsvResult = tsv
+                    saveHistory(json, tsv, inputs.size)
                     output.text = json
                     progress.visibility = ProgressBar.GONE
                 }
@@ -156,6 +167,44 @@ class MainActivity : ComponentActivity() {
                 inputs.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
             }
         }
+    }
+
+    private fun historyStore() = getSharedPreferences("stock_ocr_history", MODE_PRIVATE)
+
+    private fun saveHistory(json: String, tsv: String, imageCount: Int) {
+        val store = historyStore()
+        val records = runCatching { JSONArray(store.getString("records", "[]")) }.getOrElse { JSONArray() }
+        val record = JSONObject().put("time", System.currentTimeMillis()).put("imageCount", imageCount).put("json", json).put("tsv", tsv)
+        val updated = JSONArray().apply {
+            put(record)
+            for (index in 0 until minOf(records.length(), 99)) put(records.getJSONObject(index))
+        }
+        store.edit().putString("records", updated.toString()).apply()
+    }
+
+    private fun showHistory() {
+        val records = runCatching { JSONArray(historyStore().getString("records", "[]")) }.getOrElse { JSONArray() }
+        if (records.length() == 0) { output.text = "暂无历史识别记录。完成一次识别后会自动保存。"; return }
+        val items = Array(records.length()) { index ->
+            val item = records.getJSONObject(index)
+            val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(item.getLong("time")))
+            "$time  ·  ${item.optInt("imageCount")} 张截图"
+        }
+        AlertDialog.Builder(this).setTitle("历史识别记录（最近 100 次）")
+            .setItems(items) { _, which -> showHistoryRecord(records.getJSONObject(which)) }
+            .setNegativeButton("关闭", null)
+            .setNeutralButton("清空记录") { _, _ -> historyStore().edit().remove("records").apply(); output.text = "历史记录已清空。" }
+            .show()
+    }
+
+    private fun showHistoryRecord(record: JSONObject) {
+        jsonResult = record.optString("json")
+        tsvResult = record.optString("tsv")
+        output.text = jsonResult
+        AlertDialog.Builder(this).setTitle("历史记录")
+            .setMessage("已载入历史识别结果。可以查看 JSON，或点击「保存 36 列 TSV 文件」重新导出。")
+            .setPositiveButton("查看结果") { _, _ -> output.text = jsonResult }
+            .setNegativeButton("关闭", null).show()
     }
 
     private fun saveTsv() {
