@@ -11,7 +11,6 @@ import java.nio.FloatBuffer
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 internal class OnnxOcrBackend(
     context: Context,
@@ -24,7 +23,7 @@ internal class OnnxOcrBackend(
 
     fun detectAndRecognize(bitmap: Bitmap, profile: String): List<TextDetection> {
         val det = session(profile, "det")
-        val boxes = detect(bitmap, det)
+        val boxes = detect(bitmap, det, profile)
         val rec = session(profile, "rec")
         val dictionary = dictionary(profile)
         return boxes.mapNotNull { box ->
@@ -83,10 +82,10 @@ internal class OnnxOcrBackend(
         output
     }
 
-    private fun detect(bitmap: Bitmap, session: OrtSession): List<TextDetection> {
-        val scale = min(1f, 1280f / max(bitmap.width, bitmap.height))
-        val targetWidth = max(32, (bitmap.width * scale).toInt() / 32 * 32)
-        val targetHeight = max(32, (bitmap.height * scale).toInt() / 32 * 32)
+    private fun detect(bitmap: Bitmap, session: OrtSession, profile: String): List<TextDetection> {
+        val tensorSize = PpOcrInputGeometry.detector(bitmap.width, bitmap.height)
+        val targetWidth = tensorSize.width
+        val targetHeight = tensorSize.height
         val pixels = normalizedPixels(
             bitmap,
             targetWidth,
@@ -111,7 +110,16 @@ internal class OnnxOcrBackend(
                 }
                 val values = FloatArray(mapHeight * mapWidth)
                 output.floatBuffer.get(values)
-                return connectedTextBoxes(values, mapWidth, mapHeight, bitmap.width, bitmap.height)
+                val boxThreshold = if (profile == "tiny") 0.4f else 0.45f
+                return connectedTextBoxes(
+                    values,
+                    mapWidth,
+                    mapHeight,
+                    bitmap.width,
+                    bitmap.height,
+                    boxThreshold,
+                    unclipRatio = 1.4f
+                )
             }
         } finally {
             input.close()
@@ -123,13 +131,17 @@ internal class OnnxOcrBackend(
         session: OrtSession,
         dictionary: List<String>
     ): Pair<String, Float> {
-        val inputWidth = 320
-        val inputHeight = 48
-        val width = min(
+        val tensorSize = PpOcrInputGeometry.recognition(bitmap.width, bitmap.height)
+        val inputWidth = tensorSize.inputWidth
+        val inputHeight = tensorSize.height
+        val pixels = normalizedPixels(
+            bitmap,
+            tensorSize.resizedWidth,
+            inputHeight,
+            inputHeight,
             inputWidth,
-            max(1, (bitmap.width * inputHeight.toFloat() / bitmap.height).roundToInt())
+            detection = false
         )
-        val pixels = normalizedPixels(bitmap, width, inputHeight, inputHeight, inputWidth, detection = false)
         val input = OnnxTensor.createTensor(
             environment,
             FloatBuffer.wrap(pixels),
@@ -167,8 +179,15 @@ internal class OnnxOcrBackend(
         val data = FloatArray(3 * area)
         for (y in 0 until contentHeight) {
             for (x in 0 until contentWidth) {
-                val color = if (x < width && y < height) colors[y * width + x] else 0xff000000.toInt()
                 val offset = y * contentWidth + x
+                if (x >= width || y >= height) {
+                    // PP-OCRv6 RecResizeImg normalizes the image first, then zero-pads.
+                    data[offset] = 0f
+                    data[area + offset] = 0f
+                    data[2 * area + offset] = 0f
+                    continue
+                }
+                val color = colors[y * width + x]
                 val red = ((color shr 16) and 0xff) / 255f
                 val green = ((color shr 8) and 0xff) / 255f
                 val blue = (color and 0xff) / 255f
@@ -191,7 +210,9 @@ internal class OnnxOcrBackend(
         mapWidth: Int,
         mapHeight: Int,
         sourceWidth: Int,
-        sourceHeight: Int
+        sourceHeight: Int,
+        boxThreshold: Float,
+        unclipRatio: Float
     ): List<TextDetection> {
         val visited = BooleanArray(probabilities.size)
         val queue = IntArray(probabilities.size)
@@ -227,11 +248,16 @@ internal class OnnxOcrBackend(
             val boxHeight = maxY - minY + 1
             if (boxWidth < 3 || boxHeight < 3 || boxWidth > mapWidth * 0.95f) continue
             if (boxHeight > mapHeight * 0.25f || boxWidth / boxHeight.toFloat() > 35f) continue
-            val padX = boxWidth * 0.09f
-            val padY = boxHeight * 0.09f
+            val boxScore = score / tail
+            if (boxScore < boxThreshold) continue
+            // Rectangle approximation of DBPostProcess unclip distance: area * ratio / perimeter.
+            val unclipDistance = boxWidth * boxHeight * unclipRatio /
+                (2f * (boxWidth + boxHeight))
+            val padX = unclipDistance
+            val padY = unclipDistance
             boxes += TextDetection(
                 text = "",
-                confidence = score / tail,
+                confidence = boxScore,
                 left = ((minX - padX) * scaleX).toInt().coerceIn(0, sourceWidth - 1),
                 top = ((minY - padY) * scaleY).toInt().coerceIn(0, sourceHeight - 1),
                 right = ceil((maxX + 1 + padX) * scaleX).toInt().coerceIn(1, sourceWidth),

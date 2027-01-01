@@ -23,6 +23,16 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+
+    // Keep the offline models in each APK, but include only one ONNX Runtime ABI per APK.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
+    }
 }
 
 dependencies {
