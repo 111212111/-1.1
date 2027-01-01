@@ -18,13 +18,29 @@ object StockOcrTsv {
                 "stockName" to stock.stockName,
                 "stockCode" to stock.stockCode,
                 "auctionChangePercent" to stock.auctionChangePercent,
-                "closeChangePercent" to stock.closeChangePercent
+                "closeChangePercent" to stock.closeChangePercent,
+                "volumeRatio" to stock.fields.volumeRatio,
+                "auctionAmountWan" to stock.fields.auctionAmountWan,
+                "auctionTurnoverRate" to stock.fields.auctionTurnoverRate,
+                "floatMarketCapYi" to stock.fields.floatMarketCapYi,
+                "limitUpSealSuccessRate" to stock.fields.limitUpSealSuccessRate,
+                "limitUpCountOneYear" to stock.fields.limitUpCountOneYear,
+                "nextDayOpenChangePercent" to stock.fields.nextDayOpenChangePercent,
+                "nextDayCloseChangePercent" to stock.fields.nextDayCloseChangePercent,
+                "capitalStrength" to derivedCapitalStrength(stock.fields.volumeRatio, stock.fields.auctionTurnoverRate)
             )
             val values = columns.map { column -> escape(knownValues[column.key].orEmpty()) }
             lines += values.joinToString("\t")
         }
         return lines.joinToString("\n")
     }
+
+    private fun derivedCapitalStrength(volumeRatio: String?, turnoverRate: String?): String? =
+        runCatching {
+            val volume = volumeRatio?.toBigDecimal() ?: return null
+            val turnover = turnoverRate?.removeSuffix("%")?.toBigDecimal() ?: return null
+            volume.multiply(turnover).stripTrailingZeros().toPlainString()
+        }.getOrNull()
 
     private fun escape(value: String): String = value
         .replace("\\", "\\\\")
