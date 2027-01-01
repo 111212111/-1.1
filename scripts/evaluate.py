@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare OCR output against human labels, counting missing images as failures."""
+"""Compare OCR output against human labels, counting missing images and chart points as failures."""
 
 import argparse
 import json
@@ -9,20 +9,11 @@ from pathlib import Path
 from typing import Any
 
 FIELD_KEYS = (
-    "stockCode",
-    "stockName",
-    "lastPrice",
-    "changePercent",
-    "openPrice",
-    "highPrice",
-    "lowPrice",
-    "previousClose",
-    "volume",
-    "turnover",
-    "bidPrices",
-    "askPrices",
-    "auctionTime",
+    "stockCode", "stockName", "lastPrice", "changePercent", "openPrice",
+    "highPrice", "lowPrice", "previousClose", "volume", "turnover",
+    "bidPrices", "askPrices", "auctionTime",
 )
+CHART_LINE_TOLERANCE = 0.03
 
 
 def edit_distance(left: str, right: str) -> int:
@@ -31,8 +22,7 @@ def edit_distance(left: str, right: str) -> int:
         next_row = [i]
         for j, char_right in enumerate(right, 1):
             next_row.append(min(
-                next_row[-1] + 1,
-                row[j] + 1,
+                next_row[-1] + 1, row[j] + 1,
                 row[j - 1] + (char_left != char_right),
             ))
         row = next_row
@@ -50,6 +40,79 @@ def field_text(value: Any) -> str:
     return str(value)
 
 
+def finite_number(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def nearest_chart_sample(samples: list[dict], x: float) -> dict | None:
+    valid = [sample for sample in samples if finite_number(sample.get("x")) is not None]
+    return min(valid, key=lambda sample: abs(float(sample["x"]) - x)) if valid else None
+
+
+def evaluate_chart(expected: dict | None, predicted: dict | None) -> dict:
+    """Compare manually annotated normalized curve points and bar samples."""
+    if expected is None:
+        return {
+            "line_points": 0, "line_mae": None, "line_within_tolerance": 0,
+            "line_missing": 0, "bars": 0, "bar_color_correct": 0,
+            "bar_color_accuracy": None, "bar_height_mae": None, "bar_missing": 0,
+        }
+    samples = predicted.get("samples", []) if isinstance(predicted, dict) else []
+    line_errors = []
+    line_within = line_missing = 0
+    for point in expected.get("linePoints", []):
+        x = finite_number(point.get("x"))
+        target_y = finite_number(point.get("y"))
+        if x is None or target_y is None:
+            raise ValueError("Chart line annotations require finite normalized x and y")
+        sample = nearest_chart_sample(samples, x)
+        actual_y = finite_number(sample.get("lineY")) if sample else None
+        if actual_y is None:
+            line_errors.append(1.0)
+            line_missing += 1
+        else:
+            error = abs(actual_y - target_y)
+            line_errors.append(error)
+            line_within += error <= CHART_LINE_TOLERANCE
+
+    bar_errors = []
+    bar_color_correct = bar_missing = 0
+    bars = expected.get("bars", [])
+    for bar in bars:
+        x = finite_number(bar.get("x"))
+        target_height = finite_number(bar.get("height"))
+        target_color = str(bar.get("color", "NONE")).upper()
+        if x is None or target_height is None or target_color not in {"RED", "GREEN", "NONE"}:
+            raise ValueError("Chart bar annotations require finite x/height and RED, GREEN, or NONE color")
+        sample = nearest_chart_sample(samples, x)
+        if sample is None:
+            bar_errors.append(1.0)
+            bar_missing += 1
+            continue
+        actual_height = finite_number(sample.get("barHeight"))
+        if actual_height is None:
+            actual_height = 0.0
+        bar_errors.append(abs(actual_height - target_height))
+        bar_color_correct += str(sample.get("barColor", "NONE")).upper() == target_color
+        bar_missing += str(sample.get("barColor", "NONE")).upper() == "NONE" and target_color != "NONE"
+
+    return {
+        "line_points": len(line_errors),
+        "line_mae": sum(line_errors) / len(line_errors) if line_errors else None,
+        "line_within_tolerance": line_within,
+        "line_missing": line_missing,
+        "bars": len(bars),
+        "bar_color_correct": bar_color_correct,
+        "bar_color_accuracy": bar_color_correct / len(bars) if bars else None,
+        "bar_height_mae": sum(bar_errors) / len(bar_errors) if bar_errors else None,
+        "bar_missing": bar_missing,
+    }
+
+
 def evaluate(labels: list[dict], predictions: list[dict]) -> dict:
     label_ids = [item["id"] for item in labels]
     prediction_ids = [item["id"] for item in predictions]
@@ -65,6 +128,9 @@ def evaluate(labels: list[dict], predictions: list[dict]) -> dict:
     total_fields = correct_fields = edits = reference_characters = 0
     exact_images = 0
     confidence_bins = [[0, 0] for _ in range(5)]
+    chart_totals = evaluate_chart(None, None)
+    chart_totals["line_error_sum"] = 0.0
+    chart_totals["bar_height_error_sum"] = 0.0
 
     for expected in labels:
         actual = predicted_by_id.get(expected["id"])
@@ -86,27 +152,45 @@ def evaluate(labels: list[dict], predictions: list[dict]) -> dict:
             image_exact = image_exact and is_correct
 
         exact_images += image_exact
-        confidence = float(actual.get("confidence", 0.0)) if actual else 0.0
-        if not math.isfinite(confidence):
-            confidence = 0.0
-        confidence = min(1.0, max(0.0, confidence))
+        confidence = finite_number(actual.get("confidence", 0.0)) if actual else 0.0
+        confidence = min(1.0, max(0.0, confidence or 0.0))
         bin_index = min(4, math.floor(confidence * 5))
         confidence_bins[bin_index][0] += 1
         confidence_bins[bin_index][1] += image_exact
 
+        chart_expected = expected.get("auctionChart")
+        chart_predicted = actual.get("auctionChart") if actual else None
+        chart = evaluate_chart(chart_expected, chart_predicted)
+        for key in ("line_points", "line_within_tolerance", "line_missing",
+                    "bars", "bar_color_correct", "bar_missing"):
+            chart_totals[key] += chart[key]
+        if chart["line_mae"] is not None:
+            chart_totals["line_error_sum"] += chart["line_mae"] * chart["line_points"]
+        if chart["bar_height_mae"] is not None:
+            chart_totals["bar_height_error_sum"] += chart["bar_height_mae"] * chart["bars"]
+
     missing = [image_id for image_id in label_ids if image_id not in predicted_by_id]
     extra = [image_id for image_id in prediction_ids if image_id not in set(label_ids)]
+    chart_totals["line_mae"] = (
+        chart_totals["line_error_sum"] / chart_totals["line_points"]
+        if chart_totals["line_points"] else None
+    )
+    chart_totals["bar_height_mae"] = (
+        chart_totals["bar_height_error_sum"] / chart_totals["bars"]
+        if chart_totals["bars"] else None
+    )
+    chart_totals["bar_color_accuracy"] = (
+        chart_totals["bar_color_correct"] / chart_totals["bars"]
+        if chart_totals["bars"] else None
+    )
+    del chart_totals["line_error_sum"]
+    del chart_totals["bar_height_error_sum"]
     return {
-        "image_count": len(labels),
-        "field_count": total_fields,
-        "correct_fields": correct_fields,
-        "exact_images": exact_images,
-        "edits": edits,
-        "reference_characters": reference_characters,
-        "per_field": dict(per_field),
-        "confidence_bins": confidence_bins,
-        "missing_ids": missing,
-        "extra_ids": extra,
+        "image_count": len(labels), "field_count": total_fields,
+        "correct_fields": correct_fields, "exact_images": exact_images,
+        "edits": edits, "reference_characters": reference_characters,
+        "per_field": dict(per_field), "confidence_bins": confidence_bins,
+        "chart": chart_totals, "missing_ids": missing, "extra_ids": extra,
     }
 
 
@@ -137,6 +221,16 @@ def main() -> None:
     for index, (count, exact) in enumerate(metrics["confidence_bins"]):
         if count:
             print(f"  [{index / 5:.1f}, {(index + 1) / 5:.1f}): {count}, {exact / count:.2%}")
+    chart = metrics["chart"]
+    if chart["line_points"] or chart["bars"]:
+        print("Auction chart metrics (normalized coordinates):")
+        if chart["line_points"]:
+            print(f"  Curve MAE: {chart['line_mae']:.4f}; within {CHART_LINE_TOLERANCE:.0%}: "
+                  f"{chart['line_within_tolerance']}/{chart['line_points']}; missing: {chart['line_missing']}")
+        if chart["bars"]:
+            print(f"  Bar color accuracy: {chart['bar_color_correct']}/{chart['bars']} "
+                  f"({chart['bar_color_accuracy']:.2%}); height MAE: {chart['bar_height_mae']:.4f}; "
+                  f"missing: {chart['bar_missing']}")
     if metrics["missing_ids"]:
         print("Missing prediction ids: " + ", ".join(metrics["missing_ids"]))
     if metrics["extra_ids"]:
