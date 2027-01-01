@@ -1,7 +1,7 @@
 [
   {
     "id": "replace-with-the-stable-image-id",
-    "sourceApp": "AUTO",
+    "sourceApp": "TONG_HUASHUN or EAST_MONEY",
     "fields": {
       "stockCode": null,
       "stockName": null,
@@ -16,6 +16,18 @@
       "bidPrices": [],
       "askPrices": [],
       "auctionTime": "09:25"
+    },
+    "auctionChart": {
+      "linePoints": [
+        { "x": 0.10, "y": 0.42 },
+        { "x": 0.50, "y": 0.36 },
+        { "x": 0.90, "y": 0.21 }
+      ],
+      "bars": [
+        { "x": 0.20, "color": "RED", "height": 0.18 },
+        { "x": 0.50, "color": "GREEN", "height": 0.11 },
+        { "x": 0.80, "color": "NONE", "height": 0.0 }
+      ]
     }
   }
 ]
