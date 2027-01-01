@@ -142,7 +142,11 @@ internal class StockFieldExtractor {
     ): String? {
         for (line in lines) {
             val text = normalize(line.text)
-            val label = labels.firstOrNull { text.contains(it) } ?: continue
+            // "成交" is a volume shorthand, but it must never consume the
+            // amount label "成交额" as if the amount were a share count.
+            val label = labels.sortedByDescending { it.length }.firstOrNull {
+                text.contains(it) && !(it == "成交" && text.contains("成交额"))
+            } ?: continue
             val value = quantity.find(text.substringAfter(label))?.value ?: continue
             return normalizeQuantity(value, shareUnits)
         }
