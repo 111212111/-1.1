@@ -42,7 +42,7 @@ class StockOcrEngine private constructor(
     fun recognize(images: List<StockImage>): StockOcrBatchResult {
         check(!closed.get()) { "StockOcrEngine is closed" }
         require(images.size in 1..config.maximumBatchSize) {
-            "Batch size must be between 1 and ${config.maximumBatchSize}"
+            "Image count must be between 1 and ${config.maximumBatchSize}"
         }
         require(images.map { it.id }.distinct().size == images.size) { "Image ids must be unique" }
         return StockOcrBatchResult(images.map { recognizeOne(it) })
@@ -104,7 +104,8 @@ class StockOcrEngine private constructor(
         val tagged = regions.label(detections, image.bitmap.width, image.bitmap.height)
         return StockOcrResult(
             id = image.id,
-            sourceApp = detectSourceApp(tagged, config.app),
+            sourceApp = image.sourceAppHint.takeIf { it != StockApp.AUTO }
+                ?: detectSourceApp(tagged, config.app),
             imageWidth = image.bitmap.width,
             imageHeight = image.bitmap.height,
             fields = fields,
@@ -113,7 +114,8 @@ class StockOcrEngine private constructor(
             warnings = warnings,
             confidence = confidence,
             usedFallbackModel = fallback,
-            elapsedMs = ((System.nanoTime() - started) / 1_000_000.0).roundToInt().toLong()
+            elapsedMs = ((System.nanoTime() - started) / 1_000_000.0).roundToInt().toLong(),
+            phase = image.phase
         )
     }
 
