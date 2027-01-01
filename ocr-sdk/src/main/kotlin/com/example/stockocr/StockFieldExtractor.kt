@@ -1,6 +1,8 @@
 package com.example.stockocr
 
 import java.math.BigDecimal
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.abs
 
@@ -18,14 +20,17 @@ internal class StockFieldExtractor {
             .joinToString("") { it.text }
         val warnings = mutableListOf<String>()
 
-        val tradeDate = datePattern.find(allText)?.let { match ->
-            "%04d-%02d-%02d".format(
-                Locale.ROOT,
-                match.groupValues[1].toInt(),
-                match.groupValues[2].toInt(),
-                match.groupValues[3].toInt()
-            )
+        val dateMatch = datePattern.find(allText)
+        val tradeDate = dateMatch?.let { match ->
+            val raw = "${match.groupValues[1]}-${match.groupValues[2]}-${match.groupValues[3]}"
+            val parser = SimpleDateFormat("yyyy-M-d", Locale.ROOT).apply { isLenient = false }
+            val position = ParsePosition(0)
+            val parsed = parser.parse(raw, position)
+            if (parsed != null && position.index == raw.length) {
+                SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(parsed)
+            } else null
         }
+        if (dateMatch != null && tradeDate == null) warnings += "日期格式无效，未填入日期字段"
         val boardMatch = boardHeightPattern.find(headerText)
         val boardHeight = boardMatch?.groupValues?.get(1)
             ?: if (headerText.contains("首板") && !headerText.contains("非首板")) "1" else null
