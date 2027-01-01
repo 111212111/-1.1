@@ -1,8 +1,8 @@
 package com.example.stockocr
 
 /**
- * Joins the four screenshots belonging to a stock into one export row.
- * Original per-image results remain available in JSON for audit and history.
+ * Joins screenshots for the phases included in this batch into one stock row.
+ * Morning-only and closing-only batches are valid; original per-image results remain in JSON.
  */
 internal object StockOcrAggregator {
     fun aggregate(results: List<StockOcrResult>): List<StockOcrStockRecord> {
@@ -21,6 +21,9 @@ internal object StockOcrAggregator {
             val rb = root(b)
             if (ra != rb) parent[rb] = ra
         }
+
+        val hasMorningPhase = results.any { it.phase == StockImagePhase.MORNING }
+        val hasClosePhase = results.any { it.phase == StockImagePhase.CLOSE }
 
         val codeByIndex = results.map { result ->
             result.fields.stockCode?.filter(Char::isDigit)?.takeIf { it.length == 6 }
@@ -54,8 +57,8 @@ internal object StockOcrAggregator {
             val close = images.filter { it.phase == StockImagePhase.CLOSE }
             val warnings = mutableListOf<String>()
             warnings += images.flatMap { it.warnings }
-            if (morning.size != 2) warnings += "早盘东方财富截图数量为 ${morning.size} 张，预期 2 张"
-            if (close.size != 2) warnings += "收盘同花顺截图数量为 ${close.size} 张，预期 2 张"
+            if (hasMorningPhase && morning.size != 2) warnings += "早盘东方财富截图数量为 ${morning.size} 张，预期 2 张"
+            if (hasClosePhase && close.size != 2) warnings += "收盘同花顺截图数量为 ${close.size} 张，预期 2 张"
             val auctionValues = distinctValues(morning.map { it.fields.changePercent })
             val closeValues = distinctValues(close.map { it.fields.changePercent })
             if (auctionValues.size > 1) warnings += "早盘竞价涨幅存在冲突，需复核：${auctionValues.joinToString("/")}"
