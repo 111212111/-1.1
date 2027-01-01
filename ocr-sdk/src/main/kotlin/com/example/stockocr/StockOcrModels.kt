@@ -92,7 +92,10 @@ data class StockFields(
     val limitUpSealSuccessRate: String? = null,
     val limitUpCountOneYear: String? = null,
     val nextDayOpenChangePercent: String? = null,
-    val nextDayCloseChangePercent: String? = null
+    val nextDayCloseChangePercent: String? = null,
+    val tradeDate: String? = null,
+    val isFirstBoard: String? = null,
+    val boardHeight: String? = null
 )
 
 data class StockOcrStockRecord(
