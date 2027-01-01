@@ -34,3 +34,8 @@ No Android phone/emulator runtime test has been completed. Cloud compilation and
 Collect screenshots from both apps covering auction timelines, order-book layouts, and the East Money supplementary watchlist page. Annotate every visible target field and the chart curve/red-green bars. Run the evaluator and record device model, Android version, app versions, sample count, field exact match, character error rate, whole-image exact match, key-field exact match, chart curve MAE and within-3%-of-height rate, bar color accuracy and height MAE, confidence bins, missed/wrong/low-confidence counts, cold/warm latency, and model profile before release.
 
 Do not treat generated or synthetic screenshots as real-world validation.
+
+
+## Evaluator coverage update
+
+The screenshot evaluator reports key-field exact match separately for stock code, last price, change percentage, open, high, low, and previous close. It also reports missing-field count (a labeled non-empty value absent from the prediction), wrong-field count (a non-matching prediction that is not merely absent), and the number of predicted images below the configured 0.78 confidence threshold. Per-field exact match, character error rate, whole-image exact match, confidence bins, missing image IDs, and chart curve/bar metrics remain separate. Matching null values are treated as correct; unannotated fields must not be used as evidence of OCR accuracy.
