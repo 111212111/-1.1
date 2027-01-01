@@ -14,21 +14,25 @@ object StockOcrTsv {
         val lines = mutableListOf<String>()
         if (includeHeader) lines += columns.joinToString("\t") { escape(it.name) }
         batch.stockRecords.forEach { stock ->
+            val fields = stock.fields
             val knownValues = mapOf(
                 "stockName" to stock.stockName,
                 "stockCode" to stock.stockCode,
                 "auctionChangePercent" to stock.auctionChangePercent,
+                "volumeRatio" to fields.volumeRatio,
+                "auctionAmountWan" to fields.auctionAmountWan,
+                "auctionTurnoverRate" to fields.auctionTurnoverRate,
+                "capitalStrength" to derivedCapitalStrength(
+                    fields.volumeRatio,
+                    fields.auctionTurnoverRate
+                ),
+                "floatMarketCapYi" to fields.floatMarketCapYi,
                 "closeChangePercent" to stock.closeChangePercent,
-                "volumeRatio" to stock.fields.volumeRatio,
-                "auctionAmountWan" to stock.fields.auctionAmountWan,
-                "auctionTurnoverRate" to stock.fields.auctionTurnoverRate,
-                "floatMarketCapYi" to stock.fields.floatMarketCapYi,
-                "limitUpSealSuccessRate" to stock.fields.limitUpSealSuccessRate,
-                "limitUpCountOneYear" to stock.fields.limitUpCountOneYear,
-                "nextDayOpenChangePercent" to stock.fields.nextDayOpenChangePercent,
-                "nextDayCloseChangePercent" to stock.fields.nextDayCloseChangePercent,
-                "remarks" to stock.warnings.joinToString("；"),
-                "capitalStrength" to derivedCapitalStrength(stock.fields.volumeRatio, stock.fields.auctionTurnoverRate)
+                "limitUpSealSuccessRate" to fields.limitUpSealSuccessRate,
+                "limitUpCountOneYear" to fields.limitUpCountOneYear,
+                "nextDayOpenChangePercent" to fields.nextDayOpenChangePercent,
+                "nextDayCloseChangePercent" to fields.nextDayCloseChangePercent,
+                "remarks" to stock.warnings.joinToString("；")
             )
             val values = columns.map { column -> escape(knownValues[column.key].orEmpty()) }
             lines += values.joinToString("\t")
@@ -36,6 +40,11 @@ object StockOcrTsv {
         return lines.joinToString("\n")
     }
 
+    /**
+     * Rule 4.6 / 5.1: 资金强度 = 竞价换手率(%) × 量比.
+     * The percent sign is removed because the displayed percentage number is
+     * used directly (e.g. 1.03 × 19.59 = 20.1777).
+     */
     private fun derivedCapitalStrength(volumeRatio: String?, turnoverRate: String?): String? =
         runCatching {
             val volume = volumeRatio?.toBigDecimal() ?: return null
