@@ -1,0 +1,194 @@
+package com.example.stockocr
+
+import java.math.BigDecimal
+import java.util.Locale
+import kotlin.math.abs
+
+internal class StockFieldExtractor {
+    fun extract(
+        detections: List<TextDetection>,
+        width: Int,
+        height: Int
+    ): Pair<StockFields, List<String>> {
+        val lines = groupLines(detections)
+        val allText = lines.joinToString("\n") { it.text }
+        val warnings = mutableListOf<String>()
+
+        val code = detections.asSequence()
+            .filter { it.centerY < height * 0.35f }
+            .mapNotNull { Regex("(?<!\\d)([034689]\\d{5})(?!\\d)").find(it.text)?.groupValues?.get(1) }
+            .firstOrNull()
+        if (code == null) warnings += "未识别到有效的 6 位 A 股代码"
+
+        val name = detections.asSequence()
+            .filter { it.centerY < height * 0.35f }
+            .flatMap { item -> Regex("[\\p{IsHan}]{2,6}").findAll(item.text).map { it.value } }
+            .firstOrNull { it !in labels && it !in uiTerms }
+
+        val price = valueNearLabel(lines, listOf("现价", "最新价", "最新"))
+            ?: firstNumericInRightColumn(lines, width, height)
+        val change = percentNearLabel(lines, listOf("涨跌幅", "涨幅", "涨跌"))
+        val open = valueNearLabel(lines, listOf("今开", "开盘"))
+        val high = valueNearLabel(lines, listOf("最高", "最高价"))
+        val low = valueNearLabel(lines, listOf("最低", "最低价"))
+        val previousClose = valueNearLabel(lines, listOf("昨收", "前收"))
+        val volume = quantityNearLabel(lines, listOf("成交量", "总手", "成交"), shareUnits = true)
+        val turnover = quantityNearLabel(lines, listOf("成交额", "金额"), shareUnits = false)
+        val bid = sidePrices(lines, listOf("买一", "买1", "买2", "买二", "买3", "买三", "买4", "买四", "买5", "买五"))
+        val ask = sidePrices(lines, listOf("卖一", "卖1", "卖2", "卖二", "卖3", "卖三", "卖4", "卖四", "卖5", "卖五"))
+        val auctionTime = Regex("(?:09:2[0-9]|09:30)(?::[0-5]\\d)?")
+            .find(allText)?.value
+
+        if (price == null) warnings += "未识别到最新价"
+        if (change == null) warnings += "未识别到涨跌幅"
+        if (bid.isEmpty() && ask.isEmpty()) warnings += "未识别到盘口买卖档位"
+        if (high != null && low != null && BigDecimal(high) < BigDecimal(low)) {
+            warnings += "最高价低于最低价，字段可能识别错误"
+        }
+        if (price != null && high != null && BigDecimal(price) > BigDecimal(high)) {
+            warnings += "最新价高于最高价，字段可能识别错误"
+        }
+        if (price != null && low != null && BigDecimal(price) < BigDecimal(low)) {
+            warnings += "最新价低于最低价，字段可能识别错误"
+        }
+        return StockFields(
+            stockCode = code,
+            stockName = name,
+            lastPrice = price,
+            changePercent = change,
+            openPrice = open,
+            highPrice = high,
+            lowPrice = low,
+            previousClose = previousClose,
+            volume = volume,
+            turnover = turnover,
+            bidPrices = bid,
+            askPrices = ask,
+            auctionTime = auctionTime
+        ) to warnings
+    }
+
+    private data class OcrLine(val text: String, val y: Float, val items: List<TextDetection>)
+
+    private fun groupLines(items: List<TextDetection>): List<OcrLine> {
+        val groups = mutableListOf<MutableList<TextDetection>>()
+        items.sortedBy { it.centerY }.forEach { item ->
+            val group = groups.lastOrNull()
+            val averageY = group?.map { it.centerY }?.average()?.toFloat()
+            if (group != null && averageY != null &&
+                abs(item.centerY - averageY) <= maxOf(12f, (item.bottom - item.top) * 0.65f)
+            ) {
+                group += item
+            } else {
+                groups += mutableListOf(item)
+            }
+        }
+        return groups.map { group ->
+            val sorted = group.sortedBy { it.left }
+            OcrLine(sorted.joinToString("") { it.text }, sorted.map { it.centerY }.average().toFloat(), sorted)
+        }
+    }
+
+    private fun valueNearLabel(lines: List<OcrLine>, labels: List<String>): String? {
+        for (line in lines) {
+            val text = normalize(line.text)
+            val label = labels.firstOrNull { text.contains(it) } ?: continue
+            val after = text.substringAfter(label)
+            number.find(after)?.value?.let { return normalizeNumber(it) }
+            val labelDetection = line.items.firstOrNull { item -> labels.any { normalize(item.text).contains(it) } }
+            if (labelDetection != null) {
+                line.items.filter { it.left >= labelDetection.right }
+                    .sortedBy { it.left }
+                    .firstNotNullOfOrNull { number.find(normalize(it.text))?.value }
+                    ?.let { return normalizeNumber(it) }
+            }
+        }
+        return null
+    }
+
+    private fun percentNearLabel(lines: List<OcrLine>, labels: List<String>): String? {
+        for (line in lines) {
+            val text = normalize(line.text)
+            if (labels.none(text::contains)) continue
+            percent.find(text)?.value?.let { return normalizePercent(it) }
+        }
+        return lines.asSequence().mapNotNull { percent.find(normalize(it.text))?.value }
+            .firstOrNull()?.let(::normalizePercent)
+    }
+
+    private fun quantityNearLabel(
+        lines: List<OcrLine>,
+        labels: List<String>,
+        shareUnits: Boolean
+    ): String? {
+        for (line in lines) {
+            val text = normalize(line.text)
+            val label = labels.firstOrNull { text.contains(it) } ?: continue
+            val value = quantity.find(text.substringAfter(label))?.value ?: continue
+            return normalizeQuantity(value, shareUnits)
+        }
+        return null
+    }
+
+    private fun firstNumericInRightColumn(lines: List<OcrLine>, width: Int, height: Int): String? =
+        lines.asSequence()
+            .filter { it.y in (height * 0.08f)..(height * 0.82f) }
+            .flatMap { it.items.asSequence() }
+            .filter { it.centerX > width * 0.55f }
+            .mapNotNull { number.find(normalize(it.text))?.value }
+            .firstOrNull()?.let(::normalizeNumber)
+
+    private fun sidePrices(lines: List<OcrLine>, labels: List<String>): List<String> =
+        lines.asSequence()
+            .filter { line -> labels.any { normalize(line.text).contains(it) } }
+            .mapNotNull { line ->
+                line.items.sortedBy { it.left }.asSequence()
+                    .mapNotNull { number.find(normalize(it.text))?.value }
+                    .firstOrNull()?.let(::normalizeNumber)
+            }
+            .take(5)
+            .toList()
+
+    private fun normalize(text: String): String = text
+        .replace('：', ':')
+        .replace('，', ',')
+        .replace('％', '%')
+        .replace('﹣', '-')
+        .replace('－', '-')
+        .lowercase(Locale.ROOT)
+
+    private fun normalizeNumber(value: String): String = runCatching {
+        BigDecimal(value.replace(",", "")).stripTrailingZeros().toPlainString()
+    }.getOrDefault(value)
+
+    private fun normalizePercent(value: String): String =
+        normalizeNumber(value.removeSuffix("%")) + "%"
+
+    private fun normalizeQuantity(value: String, shareUnits: Boolean): String {
+        val numberValue = number.find(value)?.value?.replace(",", "") ?: return value
+        val suffix = value.removePrefix(numberValue).trim()
+        val multiplier = when (suffix) {
+            "亿", "亿元" -> BigDecimal("100000000")
+            "万", "万元" -> BigDecimal("10000")
+            "手" -> if (shareUnits) BigDecimal("100") else BigDecimal.ONE
+            "万手" -> if (shareUnits) BigDecimal("1000000") else BigDecimal("10000")
+            "亿手" -> if (shareUnits) BigDecimal("10000000000") else BigDecimal("100000000")
+            else -> BigDecimal.ONE
+        }
+        return BigDecimal(numberValue).multiply(multiplier).stripTrailingZeros().toPlainString()
+    }
+
+    companion object {
+        private val number = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?")
+        private val quantity = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?(?:亿手|万手|亿元|万元|亿|万|手|股|元)?")
+        private val percent = Regex("[-+]?\\d+(?:\\.\\d+)?%")
+        private val labels = setOf(
+            "现价", "最新", "涨跌幅", "涨幅", "今开", "开盘", "最高", "最低",
+            "昨收", "前收", "成交", "成交量", "成交额", "买一", "买1", "卖一", "卖1", "盘口"
+        )
+        private val uiTerms = setOf(
+            "集合竞价", "集合", "竞价", "分时", "盘口", "买卖", "买入", "卖出",
+            "五档", "明细", "自选", "自选股", "行情", "交易", "市场", "A股"
+        )
+    }
+}

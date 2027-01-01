@@ -1,0 +1,21 @@
+[
+  {
+    "id": "replace-with-the-stable-image-id",
+    "sourceApp": "AUTO",
+    "fields": {
+      "stockCode": null,
+      "stockName": null,
+      "lastPrice": null,
+      "changePercent": null,
+      "openPrice": null,
+      "highPrice": null,
+      "lowPrice": null,
+      "previousClose": null,
+      "volume": null,
+      "turnover": null,
+      "bidPrices": [],
+      "askPrices": [],
+      "auctionTime": "09:25"
+    }
+  }
+]

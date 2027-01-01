@@ -1,0 +1,92 @@
+package com.example.stockocr
+
+import android.graphics.Bitmap
+
+enum class StockApp {
+    AUTO,
+    TONG_HUASHUN,
+    EAST_MONEY
+}
+
+enum class OcrModelProfile {
+    TINY,
+    SMALL,
+    TINY_WITH_SMALL_FALLBACK
+}
+
+enum class OcrRegion {
+    HEADER,
+    CHART,
+    QUOTE_PANEL,
+    ORDER_BOOK,
+    OTHER
+}
+
+data class StockOcrConfig(
+    val modelProfile: OcrModelProfile = OcrModelProfile.TINY_WITH_SMALL_FALLBACK,
+    val app: StockApp = StockApp.AUTO,
+    val cpuThreads: Int = 4,
+    val minimumFallbackConfidence: Float = 0.78f,
+    val maximumBatchSize: Int = 10
+) {
+    init {
+        require(cpuThreads > 0)
+        require(minimumFallbackConfidence in 0f..1f)
+        require(maximumBatchSize in 1..10)
+    }
+}
+
+data class StockImage(
+    val id: String,
+    val bitmap: Bitmap
+)
+
+data class TextDetection(
+    val text: String,
+    val confidence: Float,
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val region: OcrRegion = OcrRegion.OTHER
+) {
+    val centerX: Float get() = (left + right) / 2f
+    val centerY: Float get() = (top + bottom) / 2f
+}
+
+data class StockOcrResult(
+    val id: String,
+    val sourceApp: StockApp,
+    val imageWidth: Int,
+    val imageHeight: Int,
+    val fields: StockFields,
+    val detections: List<TextDetection>,
+    val warnings: List<String>,
+    val confidence: Float,
+    val usedFallbackModel: Boolean,
+    val elapsedMs: Long
+)
+
+data class StockFields(
+    val stockCode: String? = null,
+    val stockName: String? = null,
+    val lastPrice: String? = null,
+    val changePercent: String? = null,
+    val openPrice: String? = null,
+    val highPrice: String? = null,
+    val lowPrice: String? = null,
+    val previousClose: String? = null,
+    val volume: String? = null,
+    val turnover: String? = null,
+    val bidPrices: List<String> = emptyList(),
+    val askPrices: List<String> = emptyList(),
+    val auctionTime: String? = null
+)
+
+data class StockOcrBatchResult(
+    val results: List<StockOcrResult>
+) {
+    fun toJson(): String = StockOcrJson.encode(this)
+}
+
+class StockOcrException(message: String, cause: Throwable? = null) : Exception(message, cause)

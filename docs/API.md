@@ -1,0 +1,34 @@
+# SDK API
+
+The `ocr-sdk` Android library has no network permission or server dependency. Model files are loaded only from packaged assets. Call OCR on a worker thread; inference is CPU-bound.
+
+```kotlin
+val engine = StockOcrEngine.create(
+    context,
+    StockOcrConfig(
+        modelProfile = OcrModelProfile.TINY_WITH_SMALL_FALLBACK,
+        app = StockApp.AUTO,
+        cpuThreads = 4,
+        minimumFallbackConfidence = 0.78f,
+        maximumBatchSize = 10
+    )
+)
+try {
+    val result = engine.recognize(
+        listOf(StockImage(id = "screenshot-001", bitmap = bitmap))
+    )
+    val json = result.toJson()
+} finally {
+    engine.close()
+}
+```
+
+`StockOcrEngine.recognizeFiles` accepts readable local image files and disposes its decoded bitmaps. For `recognize`, bitmap ownership remains with the caller. The caller must provide 1–10 unique image IDs and recycle the bitmaps when finished.
+
+## Result contract (schema 1.0)
+
+Each result contains the source app guess, source image dimensions, normalized fields, text boxes with confidence and coarse region labels, warnings, an aggregate heuristic confidence, fallback usage, and elapsed milliseconds. Numeric fields are decimal strings without locale separators; `changePercent` includes `%`. Unknown values are JSON `null`. Confidence is a ranking signal, not a calibrated probability. This SDK extracts visible text and fields; it does not calculate trading signals or recommend trades.
+
+Fields: `stockCode`, `stockName`, `lastPrice`, `changePercent`, `openPrice`, `highPrice`, `lowPrice`, `previousClose`, `volume`, `turnover`, `bidPrices`, `askPrices`, and `auctionTime`. Volume is normalized to shares when a `手` suffix is read; `万`/`亿` suffixes are expanded to their base unit. Turnover is normalized to yuan where the suffix is recognized.
+
+The batch API processes one image at a time to limit peak memory. Tiny is the default first pass; the combined profile runs Small only if Tiny's field/text confidence falls below the configured threshold.

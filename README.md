@@ -1,0 +1,33 @@
+# Android A-share Screenshot OCR
+
+Offline Kotlin Android module and demo app for text/quote extraction from Tonghuashun and East Money auction timeline and order-book screenshots. The SDK offers PP-OCRv6 Tiny, Small, and Tiny-with-Small-fallback profiles, batch recognition for 1–10 images, coarse region labeling, field normalization, validation warnings, confidence ranking, and JSON output. It does not implement investment or trading analysis.
+
+## Build and run
+
+Requirements: JDK 17, Android SDK Platform 35, Android Build Tools 35, and Gradle 8.9 or newer. Fetch the official ONNX model assets before assembling:
+
+```bash
+./scripts/fetch_models.sh
+gradle :ocr-sdk:testDebugUnitTest :ocr-sdk:assembleRelease :app:assembleDebug
+```
+
+Outputs:
+
+- APK: `app/build/outputs/apk/debug/app-debug.apk`
+- AAR: `ocr-sdk/build/outputs/aar/ocr-sdk-release.aar`
+
+Model files are shipped as Android assets in the APK/AAR and read from local storage at inference time; network access is not requested by the app. The download script retrieves official PaddleOCR model archives at build preparation time. Model license and attribution details are in `THIRD_PARTY_NOTICES.md`.
+
+## Integration
+
+Add `ocr-sdk/` as an Android library module, then use the Kotlin API in [`docs/API.md`](docs/API.md). When consuming the AAR directly, also add `implementation("com.microsoft.onnxruntime:onnxruntime-android:1.21.1")`; AAR files do not bundle Maven transitive dependencies. OCR must run off the main thread. The example app is a minimal local screenshot picker and JSON exporter.
+
+## Evaluation
+
+See [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) for what has and has not been validated. Use `scripts/evaluate.py` to compare actual OCR JSON with manually labeled screenshot results:
+
+```bash
+python3 scripts/evaluate.py --predictions results.json --labels labeled-results.json
+```
+
+Only use screenshots for which you have the right to test and retain. Redact personal/account data before storing fixtures. Real-device accuracy and latency require a documented run on genuine, consented screenshots.
