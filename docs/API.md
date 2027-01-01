@@ -35,9 +35,9 @@ Each result contains the source app guess, source image dimensions, normalized f
 
 Fields: `stockCode`, `stockName`, `lastPrice`, `changePercent`, `openPrice`, `highPrice`, `lowPrice`, `previousClose`, `volume`, `turnover`, `bidPrices`, `askPrices`, and `auctionTime`. Volume is normalized to shares when a `手` suffix is read; `万`/`亿` suffixes are expanded to their base unit. Turnover is normalized to yuan where the suffix is recognized.
 
-Model input sizing follows the bundled PP-OCRv6 inference configuration: DB detection uses the 736-pixel short-side rule, 32-pixel stride, and 4000-pixel long-side cap; recognition keeps the 48-pixel height and expands width for long text rather than truncating it. Recognition padding is zero in normalized tensor space. The Demo APK is emitted as separate `arm64-v8a` and `armeabi-v7a` builds to avoid bundling all ONNX Runtime native ABIs into one oversized universal APK.
+Detection preprocessing currently follows the vendored official Android SDK defaults: 64-pixel minimum-side limit, resize dimensions rounded to a multiple of 32, and a 4000-pixel maximum-side cap. Recognition uses a 48-pixel fixed height, preserves aspect ratio, batches crops, and pads to the batch maximum width in normalized tensor space. These are the SDK defaults passed by this adapter; they must be revalidated against the exact PP-OCRv6 Tiny/Small model YAMLs and genuine screenshot tests. The Demo APK is emitted as separate `arm64-v8a` and `armeabi-v7a` builds to avoid bundling all ONNX Runtime native ABIs into one oversized universal APK.
 
-The batch API processes one image at a time to limit peak memory. Tiny is the default first pass; the combined profile runs Small only if Tiny's field/text confidence falls below the configured threshold.
+The batch API processes one screenshot at a time to limit peak memory. Tiny is the default first pass; the combined profile lazily loads and runs the complete Small detector/recognizer pair only if Tiny's field/text confidence falls below the configured threshold. The SDK adapter accepts direct ONNX tensor outputs and single-tensor ONNX sequences.
 
 
 ## Auction chart trace (schema 1.1)
