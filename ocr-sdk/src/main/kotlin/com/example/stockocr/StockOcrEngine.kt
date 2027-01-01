@@ -70,8 +70,8 @@ class StockOcrEngine private constructor(
         val started = System.nanoTime()
         require(!image.bitmap.isRecycled) { "Bitmap ${image.id} is recycled" }
 
-        var raw = runOfficial(primaryOcr, image.bitmap)
-        var detections = raw.toStockDetections()
+        val primaryResult = runOfficial(primaryOcr, image.bitmap)
+        var detections = primaryResult.toStockDetections()
         var (fields, warnings) = extractor.extract(detections, image.bitmap.width, image.bitmap.height)
         var confidence = resultConfidence(detections, fields)
         var fallback = false
@@ -92,14 +92,11 @@ class StockOcrEngine private constructor(
             )
             val smallConfidence = resultConfidence(smallDetections, smallFields)
             if (smallConfidence > confidence) {
-                raw = smallRaw
                 detections = smallDetections
                 fields = smallFields
                 warnings = smallWarnings
                 confidence = smallConfidence
                 fallback = true
-            } else {
-                raw = raw
             }
         }
 
