@@ -142,7 +142,11 @@ def evaluate(labels: list[dict], predictions: list[dict]) -> dict:
         actual_fields = actual.get("fields", {}) if actual else {}
         image_exact = actual is not None
         for key in FIELD_KEYS:
-            target = expected_fields.get(key)
+            # A key omitted from the human label is unannotated and must not
+            # enter any accuracy denominator. Explicit null means annotated empty.
+            if key not in expected_fields:
+                continue
+            target = expected_fields[key]
             predicted = actual_fields.get(key)
             is_correct = actual is not None and predicted == target
             total_fields += 1
