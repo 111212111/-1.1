@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
             setPadding(24, 20, 24, 20)
         }
         content.addView(TextView(this).apply {
-            text = "完全离线处理 1–10 只股票：每只股票早盘东方财富 2 张、收盘同花顺 2 张"
+            text = "完全离线处理：早盘东方财富、收盘同花顺可分别识别；每个阶段每只股票 2 张截图，每批 1–10 只股票"
             textSize = 18f
         })
         profiles = RadioGroup(this).apply {
@@ -120,9 +120,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateSelectionSummary() {
-        output.text = "早盘东方财富：${morningImages.size} 张（每只股票 2 张）\\n" +
-            "收盘同花顺：${closeImages.size} 张（每只股票 2 张）\\n" +
-            "两组数量必须相同，且各自为偶数；最多 10 只股票、共 40 张。"
+        val morningStocks = morningImages.size / 2
+        val closeStocks = closeImages.size / 2
+        output.text = "早盘东方财富：" + morningImages.size + " 张（" + morningStocks + " 只股票）\\n" +
+            "收盘同花顺：" + closeImages.size + " 张（" + closeStocks + " 只股票）\\n" +
+            "早盘和收盘可以分开识别；已选择的每个阶段截图数量须为偶数，每阶段最多 10 只股票。"
     }
 
     private fun radio(label: String, profile: OcrModelProfile) =
@@ -133,18 +135,24 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun recognizeSelected() {
-        if (morningImages.isEmpty() || closeImages.isEmpty()) {
-            output.text = "请分别选择早盘东方财富截图和收盘同花顺截图。"
+        if (morningImages.isEmpty() && closeImages.isEmpty()) {
+            output.text = "请至少选择一个阶段的截图：早盘东方财富或收盘同花顺。"
             return
         }
-        if (morningImages.size != closeImages.size ||
-            morningImages.size % 2 != 0 || closeImages.size % 2 != 0
+        if (morningImages.isNotEmpty() &&
+            (morningImages.size % 2 != 0 || morningImages.size / 2 !in 1..10)
         ) {
-            output.text = "截图数量不匹配：每只股票需要早盘 2 张、收盘 2 张。两组数量必须相同且均为偶数。"
+            output.text = "早盘截图必须为偶数张，每只股票 2 张，最多 10 只股票。"
             return
         }
-        if (morningImages.size / 2 !in 1..10) {
-            output.text = "每批支持 1–10 只股票，每只股票共 4 张截图。"
+        if (closeImages.isNotEmpty() &&
+            (closeImages.size % 2 != 0 || closeImages.size / 2 !in 1..10)
+        ) {
+            output.text = "收盘截图必须为偶数张，每只股票 2 张，最多 10 只股票。"
+            return
+        }
+        if (morningImages.size + closeImages.size > 40) {
+            output.text = "单批最多识别 40 张截图。"
             return
         }
         progress.visibility = ProgressBar.VISIBLE
