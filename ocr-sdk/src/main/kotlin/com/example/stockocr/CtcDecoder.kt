@@ -10,6 +10,9 @@ internal object CtcDecoder {
         require(timeSteps > 0) { "CTC output must contain at least one time step" }
         require(classes > 1) { "CTC output must contain a blank class and at least one character" }
         require(logits.size == timeSteps * classes) { "CTC logits do not match the output shape" }
+        require(dictionary.size == classes - 1) {
+            "CTC class count ($classes) does not match dictionary size (${dictionary.size}) plus blank"
+        }
         require(logits.all { it.isFinite() }) { "CTC output contains a non-finite logit" }
 
         val text = StringBuilder()
