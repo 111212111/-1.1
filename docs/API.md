@@ -10,7 +10,7 @@ val engine = StockOcrEngine.create(
         app = StockApp.AUTO,
         cpuThreads = 4,
         minimumFallbackConfidence = 0.78f,
-        maximumBatchSize = 10
+        maximumBatchSize = 40
     )
 )
 try {
@@ -23,7 +23,7 @@ try {
 }
 ```
 
-`StockOcrEngine.recognizeFiles` accepts readable local image files and disposes its decoded bitmaps. For `recognize`, bitmap ownership remains with the caller. The caller must provide 1–10 unique image IDs and recycle the bitmaps when finished.
+`StockOcrEngine.recognizeFiles` accepts readable local image files and disposes its decoded bitmaps. For `recognize`, bitmap ownership remains with the caller. The caller must provide 1–40 unique image IDs and recycle the bitmaps when finished. The demo groups images by phase: two East Money morning screenshots and two Tonghuashun closing screenshots per stock, for 1–10 stocks per batch. Images are joined by six-digit stock code, with normalized stock name as a fallback key. JSON retains each per-image result and includes a grouped stock summary; TSV emits one row per stock. Auction change comes from morning images and close change comes from closing images. Conflicting values and incomplete two-image phase groups are reported in grouped warnings.
 
 ## Field catalog (36.1)
 
