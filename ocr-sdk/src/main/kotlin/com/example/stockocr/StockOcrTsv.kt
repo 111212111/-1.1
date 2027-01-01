@@ -16,8 +16,11 @@ object StockOcrTsv {
         batch.stockRecords.forEach { stock ->
             val fields = stock.fields
             val knownValues = mapOf(
+                "tradeDate" to fields.tradeDate,
                 "stockName" to stock.stockName,
                 "stockCode" to stock.stockCode,
+                "isFirstBoard" to fields.isFirstBoard,
+                "boardHeight" to fields.boardHeight,
                 "auctionChangePercent" to stock.auctionChangePercent,
                 "volumeRatio" to fields.volumeRatio,
                 "auctionAmountWan" to fields.auctionAmountWan,
