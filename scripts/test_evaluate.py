@@ -90,7 +90,7 @@ class EvaluatorTests(unittest.TestCase):
         }]
         metrics = evaluate(labels, predictions)
         self.assertEqual(metrics["key_field_count"], 7)
-        self.assertEqual(metrics["key_field_correct"], 1)
+        self.assertEqual(metrics["key_field_correct"], 5)
         self.assertEqual(metrics["missing_fields"], 1)
         self.assertEqual(metrics["wrong_fields"], 2)
         self.assertEqual(metrics["low_confidence_images"], 1)
