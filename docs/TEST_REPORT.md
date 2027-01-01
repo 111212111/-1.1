@@ -39,3 +39,15 @@ Do not treat generated or synthetic screenshots as real-world validation.
 ## Evaluator coverage update
 
 The screenshot evaluator reports key-field exact match separately for stock code, last price, change percentage, open, high, low, and previous close. It also reports missing-field count (a labeled non-empty value absent from the prediction), wrong-field count (a non-matching prediction that is not merely absent), and the number of predicted images below the configured 0.78 confidence threshold. Per-field exact match, character error rate, whole-image exact match, confidence bins, missing image IDs, and chart curve/bar metrics remain separate. Matching null values are treated as correct; unannotated fields must not be used as evidence of OCR accuracy.
+
+
+## Official Android SDK migration — current verification status
+
+The report above records the earlier custom-backend revision and must not be treated as verification of the official SDK migration.
+
+- Vendored PaddleOCR Android SDK source is pinned to upstream commit `5cf92330404ea5860077b488557bdce2268e980e`.
+- The stock adapter now invokes the official SDK with Tiny first and lazily loads the Small model pair for low-confidence fallback.
+- The official ONNX session adapter also handles the single-tensor ONNX sequence output shape that caused the earlier non-tensor error.
+- Latest source commit at this report update: `e81948065cecb68517fe31ee68d9b42d6d0a42de`.
+- Current GitHub Actions build: run `53120718007`, status pending at the time of this update. No APK/AAR from this migration is yet verified.
+- The previous successful build run `53112719880` predates the official SDK migration and does not validate the migrated implementation.
