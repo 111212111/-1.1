@@ -74,7 +74,7 @@ def evaluate(labels: list[dict], predictions: list[dict]) -> dict:
         for key in FIELD_KEYS:
             target = expected_fields.get(key)
             predicted = actual_fields.get(key)
-            is_correct = predicted == target
+            is_correct = actual is not None and predicted == target
             total_fields += 1
             correct_fields += is_correct
             per_field[key][0] += 1
