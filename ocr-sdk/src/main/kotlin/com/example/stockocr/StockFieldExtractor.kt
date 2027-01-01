@@ -39,12 +39,12 @@ internal class StockFieldExtractor {
         val auctionTime = Regex("(?:09:2[0-9]|09:30)(?::[0-5]\\d)?")
             .find(allText)?.value
         val volumeRatio = valueNearLabel(lines, listOf("量比"))
-        val auctionAmount = quantityNearLabel(
-            lines, listOf("集合竞价金额", "竞价金额", "竞价额"), shareUnits = false
+        val auctionAmount = quantityTextNearLabel(
+            lines, listOf("集合竞价金额", "竞价金额", "竞价额")
         )?.let(::toWanIfUnitKnown)
         val auctionTurnoverRate = percentNearLabel(lines, listOf("竞价换手率", "换手率"))
-        val floatMarketCap = quantityNearLabel(
-            lines, listOf("流通市值"), shareUnits = false
+        val floatMarketCap = quantityTextNearLabel(
+            lines, listOf("流通市值")
         )?.let(::toYiIfUnitKnown)
         val sealSuccess = percentNearLabel(lines, listOf("封板成功率", "涨停成功率"))
         val limitUpCount = valueNearLabel(lines, listOf("近一年涨停次数", "一年涨停次数"))
@@ -168,6 +168,25 @@ internal class StockFieldExtractor {
             .take(5)
             .toList()
 
+    private fun quantityTextNearLabel(lines: List<OcrLine>, labels: List<String>): String? {
+        for (line in lines) {
+            val text = normalize(line.text)
+            val label = labels.sortedByDescending { it.length }.firstOrNull(text::contains) ?: continue
+            quantity.find(text.substringAfter(label))?.value?.let { return it }
+            val labelDetection = line.items.firstOrNull { item ->
+                labels.any { normalize(item.text).contains(it) }
+            }
+            if (labelDetection != null) {
+                line.items.asSequence()
+                    .filter { it.left >= labelDetection.right }
+                    .sortedBy { it.left }
+                    .mapNotNull { quantity.find(normalize(it.text))?.value }
+                    .firstOrNull()?.let { return it }
+            }
+        }
+        return null
+    }
+
     private fun toWanIfUnitKnown(value: String): String {
         val normalized = normalize(value)
         val amount = quantity.find(normalized)?.value ?: return value
@@ -177,7 +196,8 @@ internal class StockFieldExtractor {
         return when (suffix) {
             "亿", "亿元" -> number.multiply(BigDecimal("10000")).stripTrailingZeros().toPlainString()
             "元" -> number.divide(BigDecimal("10000")).stripTrailingZeros().toPlainString()
-            else -> normalizeNumber(numberValue)
+            "万", "万元" -> number.stripTrailingZeros().toPlainString()
+            else -> number.stripTrailingZeros().toPlainString()
         }
     }
 
@@ -190,7 +210,8 @@ internal class StockFieldExtractor {
         return when (suffix) {
             "万", "万元" -> number.divide(BigDecimal("10000")).stripTrailingZeros().toPlainString()
             "元" -> number.divide(BigDecimal("100000000")).stripTrailingZeros().toPlainString()
-            else -> normalizeNumber(numberValue)
+            "亿", "亿元" -> number.stripTrailingZeros().toPlainString()
+            else -> number.stripTrailingZeros().toPlainString()
         }
     }
 
