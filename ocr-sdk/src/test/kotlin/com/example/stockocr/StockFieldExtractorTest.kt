@@ -56,6 +56,19 @@ class StockFieldExtractorTest {
     }
 
     @Test
+    fun turnoverAmountIsNotMisreadAsTradingVolume() {
+        val items = listOf(
+            detection("成交额", 300, 100),
+            detection("1250万", 390, 100)
+        )
+
+        val (fields, _) = extractor.extract(items, 500, 300)
+
+        assertEquals(null, fields.volume)
+        assertEquals("12500000", fields.turnover)
+    }
+
+    @Test
     fun extractsAuctionAndMarketMetricsOnlyWhenLabelsArePresent() {
         val items = listOf(
             detection("量比", 300, 80), detection("1.35", 390, 80),
