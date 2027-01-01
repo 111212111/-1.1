@@ -16,7 +16,8 @@ object StockOcrTsv {
         batch.results.forEach { result ->
             val knownValues = mapOf(
                 "stockName" to result.fields.stockName,
-                "stockCode" to result.fields.stockCode
+                "stockCode" to result.fields.stockCode,
+                "auctionChangePercent" to result.fields.changePercent
             )
             val values = columns.map { column -> escape(knownValues[column.key].orEmpty()) }
             lines += values.joinToString("\t")
