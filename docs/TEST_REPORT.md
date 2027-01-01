@@ -10,7 +10,8 @@ Date: 2027-01-01
 - PP-OCRv6 Tiny and Small detector/recognizer assets downloaded and packaged.
 - `:ocr-sdk:assembleRelease` produced the AAR; `:app:assembleDebug` produced separate ABI-specific Demo APKs.
 - Auction chart extraction is integrated into the OCR result and JSON schema 1.1.
-- Android build run: [GitHub Actions run 53112719880](https://github.com/111212111/-1.1/actions/runs/53112719880), code commit `2cef84482757983845f84a5acfa39e139f45aed6`.\n- Chart evaluation run: [GitHub Actions run 53113044086](https://github.com/111212111/-1.1/actions/runs/53113044086), evaluator and test changes passed.
+- Android build run: [GitHub Actions run 53112719880](https://github.com/111212111/-1.1/actions/runs/53112719880), code commit `2cef84482757983845f84a5acfa39e139f45aed6`.
+- Chart evaluation run: [GitHub Actions run 53113044086](https://github.com/111212111/-1.1/actions/runs/53113044086), evaluator and test changes passed.
 
 ## Build artifact sizes
 
