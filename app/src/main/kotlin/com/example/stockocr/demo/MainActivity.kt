@@ -17,6 +17,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.example.stockocr.OcrModelProfile
 import com.example.stockocr.StockImage
+import com.example.stockocr.StockImagePhase
+import com.example.stockocr.StockApp
 import com.example.stockocr.StockOcrConfig
 import com.example.stockocr.StockOcrEngine
 import org.json.JSONArray
@@ -31,20 +33,24 @@ class MainActivity : ComponentActivity() {
     private lateinit var output: TextView
     private lateinit var progress: ProgressBar
     private lateinit var profiles: RadioGroup
-    private var selectedImages: List<Uri> = emptyList()
+    private var morningImages: List<Uri> = emptyList()
+    private var closeImages: List<Uri> = emptyList()
     private var jsonResult: String? = null
     private var tsvResult: String? = null
     private var showingTsv = true
 
-    private val imagePicker = registerForActivityResult(
+    private val morningImagePicker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        selectedImages = uris.take(10)
-        output.text = if (uris.size > 10) {
-            "已选 ${uris.size} 张，只处理前 10 张。\\n点击「开始识别」执行本地 OCR。"
-        } else {
-            "已选 ${uris.size} 张。\\n点击「开始识别」执行本地 OCR。"
-        }
+        morningImages = uris
+        updateSelectionSummary()
+    }
+
+    private val closeImagePicker = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        closeImages = uris
+        updateSelectionSummary()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,7 +61,7 @@ class MainActivity : ComponentActivity() {
             setPadding(24, 20, 24, 20)
         }
         content.addView(TextView(this).apply {
-            text = "完全离线处理 1–10 张同花顺 / 东方财富截图"
+            text = "完全离线处理 1–10 只股票：每只股票早盘东方财富 2 张、收盘同花顺 2 张"
             textSize = 18f
         })
         profiles = RadioGroup(this).apply {
@@ -67,8 +73,12 @@ class MainActivity : ComponentActivity() {
         }
         content.addView(profiles)
         content.addView(Button(this).apply {
-            text = "选择截图（最多 10 张）"
-            setOnClickListener { imagePicker.launch(arrayOf("image/*")) }
+            text = "选择早盘东方财富截图（每只股票 2 张）"
+            setOnClickListener { morningImagePicker.launch(arrayOf("image/*")) }
+        })
+        content.addView(Button(this).apply {
+            text = "选择收盘同花顺截图（每只股票 2 张）"
+            setOnClickListener { closeImagePicker.launch(arrayOf("image/*")) }
         })
         content.addView(Button(this).apply {
             text = "开始识别"
@@ -109,6 +119,12 @@ class MainActivity : ComponentActivity() {
         setContentView(scroll)
     }
 
+    private fun updateSelectionSummary() {
+        output.text = "早盘东方财富：${morningImages.size} 张（每只股票 2 张）\\n" +
+            "收盘同花顺：${closeImages.size} 张（每只股票 2 张）\\n" +
+            "两组数量必须相同，且各自为偶数；最多 10 只股票、共 40 张。"
+    }
+
     private fun radio(label: String, profile: OcrModelProfile) =
         RadioButton(this).apply {
             text = label
@@ -117,25 +133,45 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun recognizeSelected() {
-        if (selectedImages.isEmpty()) {
-            output.text = "请先选择至少一张截图。"
+        if (morningImages.isEmpty() || closeImages.isEmpty()) {
+            output.text = "请分别选择早盘东方财富截图和收盘同花顺截图。"
+            return
+        }
+        if (morningImages.size != closeImages.size ||
+            morningImages.size % 2 != 0 || closeImages.size % 2 != 0
+        ) {
+            output.text = "截图数量不匹配：每只股票需要早盘 2 张、收盘 2 张。两组数量必须相同且均为偶数。"
+            return
+        }
+        if (morningImages.size / 2 !in 1..10) {
+            output.text = "每批支持 1–10 只股票，每只股票共 4 张截图。"
             return
         }
         progress.visibility = ProgressBar.VISIBLE
-        output.text = "正在设备本地识别…"
-        val uris = selectedImages.toList()
+        output.text = "正在设备本地识别并按股票代码合并…"
+        val inputsToLoad = morningImages.map { it to StockImagePhase.MORNING } +
+            closeImages.map { it to StockImagePhase.CLOSE }
         val profile = OcrModelProfile.entries[profiles.checkedRadioButtonId]
         worker.execute {
             val inputs = mutableListOf<StockImage>()
             var engine: StockOcrEngine? = null
             try {
-                uris.forEachIndexed { index, uri ->
+                inputsToLoad.forEachIndexed { index, (uri, phase) ->
                     val bitmap = contentResolver.openInputStream(uri)?.use {
                         BitmapFactory.decodeStream(it)
                     } ?: error("无法读取图片：$uri")
-                    inputs += StockImage("$index-${uri.lastPathSegment ?: "image"}", bitmap)
+                    val source = if (phase == StockImagePhase.MORNING) StockApp.EAST_MONEY else StockApp.TONG_HUASHUN
+                    inputs += StockImage(
+                        id = "$index-${uri.lastPathSegment ?: "image"}",
+                        bitmap = bitmap,
+                        phase = phase,
+                        sourceAppHint = source
+                    )
                 }
-                val activeEngine = StockOcrEngine.create(this, StockOcrConfig(modelProfile = profile))
+                val activeEngine = StockOcrEngine.create(
+                    this,
+                    StockOcrConfig(modelProfile = profile, maximumBatchSize = 40)
+                )
                 engine = activeEngine
                 val batch = activeEngine.recognize(inputs)
                 val json = batch.toJson()
