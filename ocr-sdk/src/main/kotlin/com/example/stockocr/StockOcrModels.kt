@@ -84,7 +84,15 @@ data class StockFields(
     val turnover: String? = null,
     val bidPrices: List<String> = emptyList(),
     val askPrices: List<String> = emptyList(),
-    val auctionTime: String? = null
+    val auctionTime: String? = null,
+    val volumeRatio: String? = null,
+    val auctionAmountWan: String? = null,
+    val auctionTurnoverRate: String? = null,
+    val floatMarketCapYi: String? = null,
+    val limitUpSealSuccessRate: String? = null,
+    val limitUpCountOneYear: String? = null,
+    val nextDayOpenChangePercent: String? = null,
+    val nextDayCloseChangePercent: String? = null
 )
 
 data class StockOcrStockRecord(
