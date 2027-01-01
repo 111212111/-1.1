@@ -32,3 +32,12 @@ Each result contains the source app guess, source image dimensions, normalized f
 Fields: `stockCode`, `stockName`, `lastPrice`, `changePercent`, `openPrice`, `highPrice`, `lowPrice`, `previousClose`, `volume`, `turnover`, `bidPrices`, `askPrices`, and `auctionTime`. Volume is normalized to shares when a `手` suffix is read; `万`/`亿` suffixes are expanded to their base unit. Turnover is normalized to yuan where the suffix is recognized.
 
 Model input sizing follows the bundled PP-OCRv6 inference configuration: DB detection uses the 736-pixel short-side rule, 32-pixel stride, and 4000-pixel long-side cap; recognition keeps the 48-pixel height and expands width for long text rather than truncating it. Recognition padding is zero in normalized tensor space. The Demo APK is emitted as separate `arm64-v8a` and `armeabi-v7a` builds to avoid bundling all ONNX Runtime native ABIs into one oversized universal APK.\n\nThe batch API processes one image at a time to limit peak memory. Tiny is the default first pass; the combined profile runs Small only if Tiny's field/text confidence falls below the configured threshold.
+
+
+## Auction chart trace (schema 1.1)
+
+Each result contains an `auctionChart` trace. The default normalized chart rectangle is `left=0.02, top=0.20, right=0.52, bottom=0.88`; applications can override it with `StockOcrConfig.auctionChartRegion` after confirming the layout against a real screenshot template.
+
+The analyzer emits up to 240 horizontal samples. `lineY` is the curve coordinate normalized within the chart rectangle (0 = top, 1 = bottom); `barHeight` is the maximum red/green vertical run normalized by chart height; `barColor` is RED, GREEN, or NONE. `lineCoverage` and `barCoverage` report the proportion of source columns containing a detected trace/bar. Low coverage is reported as a warning.
+
+This output is raw pixel geometry only. It does not convert curve coordinates to prices or timestamps, infer auction direction, classify fake orders, or make trading judgments. The default rectangle and color thresholds have not yet been calibrated against genuine Tonghuashun and East Money screenshots.

@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 internal object StockOcrJson {
     fun encode(batch: StockOcrBatchResult): String = JSONObject()
-        .put("schemaVersion", "1.0")
+        .put("schemaVersion", "1.1")
         .put("results", JSONArray().apply {
             batch.results.forEach { result ->
                 put(JSONObject()
@@ -15,6 +15,23 @@ internal object StockOcrJson {
                         .put("width", result.imageWidth)
                         .put("height", result.imageHeight))
                     .put("fields", fields(result.fields))
+                    .put("auctionChart", result.auctionChart?.let { chart ->
+                        JSONObject()
+                            .put("region", JSONObject()
+                                .put("left", chart.region.left).put("top", chart.region.top)
+                                .put("right", chart.region.right).put("bottom", chart.region.bottom))
+                            .put("pixelWidth", chart.pixelWidth).put("pixelHeight", chart.pixelHeight)
+                            .put("lineCoverage", chart.lineCoverage).put("barCoverage", chart.barCoverage)
+                            .put("samples", JSONArray().apply {
+                                chart.samples.forEach { sample ->
+                                    put(JSONObject().put("x", sample.x)
+                                        .put("lineY", sample.lineY ?: JSONObject.NULL)
+                                        .put("barHeight", sample.barHeight)
+                                        .put("barColor", sample.barColor.name))
+                                }
+                            })
+                            .put("warnings", JSONArray(chart.warnings))
+                    } ?: JSONObject.NULL)
                     .put("detections", JSONArray().apply {
                         result.detections.forEach { detection ->
                             put(JSONObject()

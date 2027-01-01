@@ -2,6 +2,24 @@ package com.example.stockocr
 
 import android.graphics.Bitmap
 
+enum class AuctionBarColor { RED, GREEN, NONE }
+
+data class NormalizedRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    init {
+        require(listOf(left, top, right, bottom).all { it.isFinite() && it in 0f..1f })
+        require(left < right && top < bottom)
+    }
+    companion object { val DEFAULT_AUCTION_CHART = NormalizedRect(0.02f, 0.20f, 0.52f, 0.88f) }
+}
+
+data class AuctionChartSample(val x: Float, val lineY: Float?, val barHeight: Float, val barColor: AuctionBarColor)
+
+data class AuctionChartTrace(
+    val region: NormalizedRect, val pixelWidth: Int, val pixelHeight: Int,
+    val samples: List<AuctionChartSample>, val lineCoverage: Float, val barCoverage: Float,
+    val warnings: List<String>
+)
+
 enum class StockApp {
     AUTO,
     TONG_HUASHUN,
@@ -27,7 +45,8 @@ data class StockOcrConfig(
     val app: StockApp = StockApp.AUTO,
     val cpuThreads: Int = 4,
     val minimumFallbackConfidence: Float = 0.78f,
-    val maximumBatchSize: Int = 10
+    val maximumBatchSize: Int = 10,
+    val auctionChartRegion: NormalizedRect = NormalizedRect.DEFAULT_AUCTION_CHART
 ) {
     init {
         require(cpuThreads > 0)
@@ -61,6 +80,7 @@ data class StockOcrResult(
     val imageHeight: Int,
     val fields: StockFields,
     val detections: List<TextDetection>,
+    val auctionChart: AuctionChartTrace?,
     val warnings: List<String>,
     val confidence: Float,
     val usedFallbackModel: Boolean,

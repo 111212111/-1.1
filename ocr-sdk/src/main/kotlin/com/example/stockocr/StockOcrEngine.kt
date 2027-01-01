@@ -14,6 +14,7 @@ class StockOcrEngine private constructor(
     private val backend = OnnxOcrBackend(context, config.cpuThreads)
     private val regions = StockRegionLocator()
     private val extractor = StockFieldExtractor()
+    private val chartAnalyzer = AuctionChartAnalyzer()
     private val closed = AtomicBoolean(false)
 
     @Synchronized
@@ -81,6 +82,7 @@ class StockOcrEngine private constructor(
             imageHeight = image.bitmap.height,
             fields = fields,
             detections = tagged,
+            auctionChart = chartAnalyzer.analyze(image.bitmap, config.auctionChartRegion),
             warnings = warnings,
             confidence = confidence,
             usedFallbackModel = fallback,
