@@ -215,7 +215,7 @@ internal class StockFieldExtractor {
         }
     }
 
-    private fun normalize(text: String): String =
+    private fun normalize(text: String): String = text
         .replace('：', ':')
         .replace('，', ',')
         .replace('％', '%')
