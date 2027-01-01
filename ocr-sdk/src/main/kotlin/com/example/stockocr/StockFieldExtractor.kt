@@ -12,7 +12,29 @@ internal class StockFieldExtractor {
     ): Pair<StockFields, List<String>> {
         val lines = groupLines(detections)
         val allText = lines.joinToString("\n") { it.text }
+        val headerText = detections.asSequence()
+            .filter { it.centerY < height * 0.35f }
+            .sortedBy { it.top }
+            .joinToString("") { it.text }
         val warnings = mutableListOf<String>()
+
+        val tradeDate = datePattern.find(allText)?.let { match ->
+            "%04d-%02d-%02d".format(
+                Locale.ROOT,
+                match.groupValues[1].toInt(),
+                match.groupValues[2].toInt(),
+                match.groupValues[3].toInt()
+            )
+        }
+        val boardMatch = boardHeightPattern.find(headerText)
+        val boardHeight = boardMatch?.groupValues?.get(1)
+            ?: if (headerText.contains("首板") && !headerText.contains("非首板")) "1" else null
+        val isFirstBoard = when {
+            headerText.contains("非首板") -> "否"
+            headerText.contains("首板") -> "是"
+            boardHeight != null -> if (boardHeight == "1") "是" else "否"
+            else -> null
+        }
 
         val code = detections.asSequence()
             .filter { it.centerY < height * 0.35f }
@@ -84,7 +106,10 @@ internal class StockFieldExtractor {
             limitUpSealSuccessRate = sealSuccess,
             limitUpCountOneYear = limitUpCount,
             nextDayOpenChangePercent = nextOpen,
-            nextDayCloseChangePercent = nextClose
+            nextDayCloseChangePercent = nextClose,
+            tradeDate = tradeDate,
+            isFirstBoard = isFirstBoard,
+            boardHeight = boardHeight
         ) to warnings
     }
 
@@ -252,6 +277,8 @@ internal class StockFieldExtractor {
         private val number = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?")
         private val quantity = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?(?:亿手|万手|亿元|万元|亿|万|手|股|元)?")
         private val percent = Regex("[-+]?\\d+(?:\\.\\d+)?%")
+        private val datePattern = Regex("(20\\d{2})[-/.年](\\d{1,2})[-/.月](\\d{1,2})(?:日)?")
+        private val boardHeightPattern = Regex("(?<!\\d)(\\d{1,2})\\s*连板")
         private val labels = setOf(
             "现价", "最新", "涨跌幅", "涨幅", "今开", "开盘", "最高", "最低",
             "昨收", "前收", "成交", "成交量", "成交额", "买一", "买1", "卖一", "卖1", "盘口"
