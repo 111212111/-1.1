@@ -19,11 +19,10 @@ import com.example.stockocr.OcrModelProfile
 import com.example.stockocr.StockImage
 import com.example.stockocr.StockOcrConfig
 import com.example.stockocr.StockOcrEngine
-import java.io.OutputStreamWriter
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.Date
+import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -35,32 +34,16 @@ class MainActivity : ComponentActivity() {
     private var selectedImages: List<Uri> = emptyList()
     private var jsonResult: String? = null
     private var tsvResult: String? = null
-
-    private val tsvSaver = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("text/tab-separated-values")
-    ) { uri ->
-        val content = tsvResult
-        if (uri != null && content != null) {
-            runCatching {
-                contentResolver.openOutputStream(uri)?.use { stream ->
-                    OutputStreamWriter(stream, Charsets.UTF_8).use { it.write(content) }
-                } ?: error("无法创建 TSV 文件")
-            }.onSuccess {
-                output.text = "TSV 文件已保存。"
-            }.onFailure { error ->
-                output.text = "TSV 保存失败：${error.message}"
-            }
-        }
-    }
+    private var showingTsv = true
 
     private val imagePicker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         selectedImages = uris.take(10)
         output.text = if (uris.size > 10) {
-            "已选 ${uris.size} 张，只处理前 10 张。\n点击「开始识别」执行本地 OCR。"
+            "已选 ${uris.size} 张，只处理前 10 张。\\n点击「开始识别」执行本地 OCR。"
         } else {
-            "已选 ${uris.size} 张。\n点击「开始识别」执行本地 OCR。"
+            "已选 ${uris.size} 张。\\n点击「开始识别」执行本地 OCR。"
         }
     }
 
@@ -91,13 +74,20 @@ class MainActivity : ComponentActivity() {
             text = "开始识别"
             setOnClickListener { recognizeSelected() }
         })
-        content.addView(Button(this).apply {
-            text = "导出 / 分享 JSON"
-            setOnClickListener { shareJson() }
+        content.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(Button(this).apply {
+                text = "显示 TSV"
+                setOnClickListener { showTsv() }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Button(this).apply {
+                text = "显示 JSON"
+                setOnClickListener { showJson() }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         })
         content.addView(Button(this).apply {
-            text = "保存 36 列 TSV 文件"
-            setOnClickListener { saveTsv() }
+            text = "分享 JSON"
+            setOnClickListener { shareJson() }
         })
         content.addView(Button(this).apply {
             text = "历史识别记录"
@@ -106,8 +96,9 @@ class MainActivity : ComponentActivity() {
         progress = ProgressBar(this).apply { visibility = ProgressBar.GONE }
         content.addView(progress)
         output = TextView(this).apply {
-            text = "识别结果将显示在这里。"
-            textSize = 14f
+            text = "识别结果将以 TSV 表格文本显示在这里。"
+            textSize = 13f
+            typeface = android.graphics.Typeface.MONOSPACE
             setTextIsSelectable(true)
         }
         content.addView(output, LinearLayout.LayoutParams(
@@ -141,8 +132,7 @@ class MainActivity : ComponentActivity() {
                 uris.forEachIndexed { index, uri ->
                     val bitmap = contentResolver.openInputStream(uri)?.use {
                         BitmapFactory.decodeStream(it)
-                    }
-                        ?: error("无法读取图片：$uri")
+                    } ?: error("无法读取图片：$uri")
                     inputs += StockImage("$index-${uri.lastPathSegment ?: "image"}", bitmap)
                 }
                 val activeEngine = StockOcrEngine.create(this, StockOcrConfig(modelProfile = profile))
@@ -153,8 +143,9 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     jsonResult = json
                     tsvResult = tsv
+                    showingTsv = true
                     saveHistory(json, tsv, inputs.size)
-                    output.text = json
+                    output.text = tsv
                     progress.visibility = ProgressBar.GONE
                 }
             } catch (error: Exception) {
@@ -169,12 +160,64 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showTsv() {
+        val value = tsvResult
+        output.text = value ?: "尚无 TSV 结果，请先运行识别。"
+        showingTsv = true
+    }
+
+    private fun showJson() {
+        val value = jsonResult
+        output.text = value ?: "尚无 JSON 结果，请先运行识别。"
+        showingTsv = false
+    }
+
     private fun historyStore() = getSharedPreferences("stock_ocr_history", MODE_PRIVATE)
+
+    private fun summarize(json: String): JSONObject {
+        val results = JSONObject(json).optJSONArray("results") ?: JSONArray()
+        val names = mutableListOf<String>()
+        val sources = linkedSetOf<String>()
+        var warnings = 0
+        var confidenceTotal = 0.0
+        var elapsedTotal = 0L
+        for (i in 0 until results.length()) {
+            val item = results.optJSONObject(i) ?: continue
+            val fields = item.optJSONObject("fields") ?: JSONObject()
+            val name = fields.optString("stockName").takeUnless { it.isBlank() || it == "null" } ?: "未识别名称"
+            val code = fields.optString("stockCode").takeUnless { it.isBlank() || it == "null" } ?: "代码缺失"
+            names += "$name($code)"
+            sources += when (item.optString("sourceApp")) {
+                "TONG_HUASHUN" -> "同花顺"
+                "EAST_MONEY" -> "东方财富"
+                else -> "来源待识别"
+            }
+            warnings += item.optJSONArray("warnings")?.length() ?: 0
+            confidenceTotal += item.optDouble("confidence", 0.0)
+            elapsedTotal += item.optLong("elapsedMs", 0L)
+        }
+        return JSONObject()
+            .put("stockSummary", names.joinToString("、"))
+            .put("sourceSummary", sources.joinToString(" / "))
+            .put("warningCount", warnings)
+            .put("averageConfidence", if (results.length() > 0) confidenceTotal / results.length() else 0.0)
+            .put("elapsedMs", elapsedTotal)
+    }
 
     private fun saveHistory(json: String, tsv: String, imageCount: Int) {
         val store = historyStore()
         val records = runCatching { JSONArray(store.getString("records", "[]")) }.getOrElse { JSONArray() }
-        val record = JSONObject().put("time", System.currentTimeMillis()).put("imageCount", imageCount).put("json", json).put("tsv", tsv)
+        val summary = summarize(json)
+        val record = JSONObject()
+            .put("time", System.currentTimeMillis())
+            .put("imageCount", imageCount)
+            .put("json", json)
+            .put("tsv", tsv)
+            .put("stockSummary", summary.optString("stockSummary"))
+            .put("sourceSummary", summary.optString("sourceSummary"))
+            .put("warningCount", summary.optInt("warningCount"))
+            .put("averageConfidence", summary.optDouble("averageConfidence"))
+            .put("elapsedMs", summary.optLong("elapsedMs"))
         val updated = JSONArray().apply {
             put(record)
             for (index in 0 until minOf(records.length(), 99)) put(records.getJSONObject(index))
@@ -184,35 +227,51 @@ class MainActivity : ComponentActivity() {
 
     private fun showHistory() {
         val records = runCatching { JSONArray(historyStore().getString("records", "[]")) }.getOrElse { JSONArray() }
-        if (records.length() == 0) { output.text = "暂无历史识别记录。完成一次识别后会自动保存。"; return }
+        if (records.length() == 0) {
+            output.text = "暂无历史识别记录。完成一次识别后会自动保存。"
+            return
+        }
         val items = Array(records.length()) { index ->
             val item = records.getJSONObject(index)
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(item.getLong("time")))
-            "$time  ·  ${item.optInt("imageCount")} 张截图"
+            val confidence = "%.1f%%".format(Locale.getDefault(), item.optDouble("averageConfidence") * 100)
+            val stockSummary = item.optString("stockSummary", "股票信息未记录")
+            val source = item.optString("sourceSummary", "来源未知")
+            val warningCount = item.optInt("warningCount")
+            "$time\\n$source · ${item.optInt("imageCount")} 张 · 置信度 $confidence\\n$stockSummary\\n警告 $warningCount 条 · 耗时 ${item.optLong("elapsedMs")} ms"
         }
         AlertDialog.Builder(this).setTitle("历史识别记录（最近 100 次）")
             .setItems(items) { _, which -> showHistoryRecord(records.getJSONObject(which)) }
             .setNegativeButton("关闭", null)
-            .setNeutralButton("清空记录") { _, _ -> historyStore().edit().remove("records").apply(); output.text = "历史记录已清空。" }
+            .setNeutralButton("清空记录") { _, _ ->
+                historyStore().edit().remove("records").apply()
+                output.text = "历史记录已清空。"
+            }
             .show()
     }
 
     private fun showHistoryRecord(record: JSONObject) {
         jsonResult = record.optString("json")
         tsvResult = record.optString("tsv")
-        output.text = jsonResult
-        AlertDialog.Builder(this).setTitle("历史记录")
-            .setMessage("已载入历史识别结果。可以查看 JSON，或点击「保存 36 列 TSV 文件」重新导出。")
-            .setPositiveButton("查看结果") { _, _ -> output.text = jsonResult }
-            .setNegativeButton("关闭", null).show()
-    }
-
-    private fun saveTsv() {
-        if (tsvResult == null) {
-            output.text = "尚无 TSV 结果，请先运行识别。"
-            return
+        showingTsv = true
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(record.optLong("time")))
+        val details = buildString {
+            append("识别时间：$time\\n")
+            append("截图数量：${record.optInt("imageCount")}\\n")
+            append("来源：${record.optString("sourceSummary")}\\n")
+            append("股票：${record.optString("stockSummary")}\\n")
+            append("平均置信度：%.1f%%\\n".format(Locale.getDefault(), record.optDouble("averageConfidence") * 100))
+            append("识别耗时：${record.optLong("elapsedMs")} ms\\n")
+            append("警告数量：${record.optInt("warningCount")}\\n\\n")
+            append("下方主界面可切换显示 TSV / JSON。")
         }
-        tsvSaver.launch("stock_ocr_36_fields.tsv")
+        output.text = tsvResult
+        AlertDialog.Builder(this).setTitle("历史识别详情")
+            .setMessage(details)
+            .setPositiveButton("显示 TSV") { _, _ -> showTsv() }
+            .setNeutralButton("显示 JSON") { _, _ -> showJson() }
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     private fun shareJson() {
@@ -224,7 +283,7 @@ class MainActivity : ComponentActivity() {
             type = "application/json"
             putExtra(Intent.EXTRA_TEXT, json)
         }
-        startActivity(Intent.createChooser(shareIntent, "导出 OCR JSON"))
+        startActivity(Intent.createChooser(shareIntent, "分享 OCR JSON"))
     }
 
     override fun onDestroy() {
