@@ -86,6 +86,35 @@ class StockFieldExtractorTest {
     }
 
     @Test
+    fun extractsDateAndExplicitBoardLabelsWithoutGuessing() {
+        val items = listOf(
+            detection("2027年1月2日", 10, 10),
+            detection("浦发银行", 20, 40),
+            detection("2连板", 200, 40)
+        )
+        val (fields, _) = extractor.extract(items, 500, 300)
+        assertEquals("2027-01-02", fields.tradeDate)
+        assertEquals("否", fields.isFirstBoard)
+        assertEquals("2", fields.boardHeight)
+
+        val (missing, _) = extractor.extract(listOf(detection("浦发银行", 20, 40)), 500, 300)
+        assertEquals(null, missing.tradeDate)
+        assertEquals(null, missing.isFirstBoard)
+        assertEquals(null, missing.boardHeight)
+    }
+
+    @Test
+    fun recognizesExplicitFirstBoardAsOneBoard() {
+        val (fields, _) = extractor.extract(
+            listOf(detection("首板", 100, 40)),
+            500,
+            300
+        )
+        assertEquals("是", fields.isFirstBoard)
+        assertEquals("1", fields.boardHeight)
+    }
+
+    @Test
     fun doesNotUseAnUnlabelledPercentAsChangePercent() {
         val items = listOf(detection("自选股", 10, 10), detection("+9.99%", 300, 100))
         val (fields, _) = extractor.extract(items, 500, 300)
