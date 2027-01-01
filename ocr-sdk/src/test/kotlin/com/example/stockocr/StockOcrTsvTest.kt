@@ -1,6 +1,7 @@
 package com.example.stockocr
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -156,4 +157,74 @@ class StockOcrTsvTest {
         assertEquals(36, output.split('\t').size)
         assertEquals("甲 乙 丙", output.split('\t')[1])
     }
+    
+    @Test
+    fun morningOnlyBatchDoesNotWarnAboutMissingClosingScreenshots() {
+        fun result(id: String) = StockOcrResult(
+            id = id,
+            sourceApp = StockApp.EAST_MONEY,
+            imageWidth = 1080,
+            imageHeight = 2400,
+            fields = StockFields(stockCode = "600000", stockName = "浦发银行"),
+            detections = emptyList(),
+            auctionChart = null,
+            warnings = emptyList(),
+            confidence = 0.9f,
+            usedFallbackModel = false,
+            elapsedMs = 100,
+            phase = StockImagePhase.MORNING
+        )
+        val record = StockOcrBatchResult(listOf(result("morning-1"), result("morning-2"))).stockRecords.single()
+        assertEquals(2, record.morningImageIds.size)
+        assertTrue(record.closeImageIds.isEmpty())
+        assertFalse(record.warnings.any { it.contains("收盘同花顺截图数量") })
+    }
+
+    @Test
+    fun closingOnlyBatchDoesNotWarnAboutMissingMorningScreenshots() {
+        fun result(id: String) = StockOcrResult(
+            id = id,
+            sourceApp = StockApp.TONG_HUASHUN,
+            imageWidth = 1080,
+            imageHeight = 2400,
+            fields = StockFields(stockCode = "600000", stockName = "浦发银行"),
+            detections = emptyList(),
+            auctionChart = null,
+            warnings = emptyList(),
+            confidence = 0.9f,
+            usedFallbackModel = false,
+            elapsedMs = 100,
+            phase = StockImagePhase.CLOSE
+        )
+        val record = StockOcrBatchResult(listOf(result("close-1"), result("close-2"))).stockRecords.single()
+        assertEquals(2, record.closeImageIds.size)
+        assertTrue(record.morningImageIds.isEmpty())
+        assertFalse(record.warnings.any { it.contains("早盘东方财富截图数量") })
+    }
+
+    @Test
+    fun mixedBatchStillWarnsWhenAnIncludedPhaseHasOnlyOneScreenshot() {
+        fun result(id: String, phase: StockImagePhase) = StockOcrResult(
+            id = id,
+            sourceApp = if (phase == StockImagePhase.MORNING) StockApp.EAST_MONEY else StockApp.TONG_HUASHUN,
+            imageWidth = 1080,
+            imageHeight = 2400,
+            fields = StockFields(stockCode = "600000", stockName = "浦发银行"),
+            detections = emptyList(),
+            auctionChart = null,
+            warnings = emptyList(),
+            confidence = 0.9f,
+            usedFallbackModel = false,
+            elapsedMs = 100,
+            phase = phase
+        )
+        val record = StockOcrBatchResult(listOf(
+            result("morning-1", StockImagePhase.MORNING),
+            result("morning-2", StockImagePhase.MORNING),
+            result("close-1", StockImagePhase.CLOSE)
+        )).stockRecords.single()
+        assertFalse(record.warnings.any { it.contains("早盘东方财富截图数量") })
+        assertTrue(record.warnings.any { it.contains("收盘同花顺截图数量为 1 张") })
+    }
+
 }
