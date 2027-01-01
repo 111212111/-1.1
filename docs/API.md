@@ -25,13 +25,19 @@ try {
 
 `StockOcrEngine.recognizeFiles` accepts readable local image files and disposes its decoded bitmaps. For `recognize`, bitmap ownership remains with the caller. The caller must provide 1–10 unique image IDs and recycle the bitmaps when finished.
 
-## Field catalog (36.1)\n\n`StockOcrEngine.getFieldCatalog()` returns the stable 36-column field catalog from the current engine specification. Each entry includes its index, JSON/API key, Chinese column name, source, and handling owner. `OCR_VISIBLE` fields may be extracted from screenshots; `DETERMINISTIC_DERIVED` fields are calculated only from confirmed raw values; `ENGINE_REQUIRED`, `USER_INPUT`, and `POST_CLOSE` fields are deliberately not filled by the OCR module. In particular, this SDK does not decide official patterns, condition judgments, fake-order judgments, Primary/Secondary codes, or morning tiers.\n\n## Result contract (schema 1.0)
+## Field catalog (36.1)
+
+`StockOcrEngine.getFieldCatalog()` returns the stable 36-column field catalog from the current engine specification. Each entry includes its index, JSON/API key, Chinese column name, source, and handling owner. `OCR_VISIBLE` fields may be extracted from screenshots; `DETERMINISTIC_DERIVED` fields are calculated only from confirmed raw values; `ENGINE_REQUIRED`, `USER_INPUT`, and `POST_CLOSE` fields are deliberately not filled by the OCR module. In particular, this SDK does not decide official patterns, condition judgments, fake-order judgments, Primary/Secondary codes, or morning tiers.
+
+## Result contract (schema 1.1)
 
 Each result contains the source app guess, source image dimensions, normalized fields, text boxes with confidence and coarse region labels, warnings, an aggregate heuristic confidence, fallback usage, and elapsed milliseconds. Numeric fields are decimal strings without locale separators; `changePercent` includes `%`. Unknown values are JSON `null`. Confidence is a ranking signal, not a calibrated probability. This SDK extracts visible text and fields; it does not calculate trading signals or recommend trades.
 
 Fields: `stockCode`, `stockName`, `lastPrice`, `changePercent`, `openPrice`, `highPrice`, `lowPrice`, `previousClose`, `volume`, `turnover`, `bidPrices`, `askPrices`, and `auctionTime`. Volume is normalized to shares when a `手` suffix is read; `万`/`亿` suffixes are expanded to their base unit. Turnover is normalized to yuan where the suffix is recognized.
 
-Model input sizing follows the bundled PP-OCRv6 inference configuration: DB detection uses the 736-pixel short-side rule, 32-pixel stride, and 4000-pixel long-side cap; recognition keeps the 48-pixel height and expands width for long text rather than truncating it. Recognition padding is zero in normalized tensor space. The Demo APK is emitted as separate `arm64-v8a` and `armeabi-v7a` builds to avoid bundling all ONNX Runtime native ABIs into one oversized universal APK.\n\nThe batch API processes one image at a time to limit peak memory. Tiny is the default first pass; the combined profile runs Small only if Tiny's field/text confidence falls below the configured threshold.
+Model input sizing follows the bundled PP-OCRv6 inference configuration: DB detection uses the 736-pixel short-side rule, 32-pixel stride, and 4000-pixel long-side cap; recognition keeps the 48-pixel height and expands width for long text rather than truncating it. Recognition padding is zero in normalized tensor space. The Demo APK is emitted as separate `arm64-v8a` and `armeabi-v7a` builds to avoid bundling all ONNX Runtime native ABIs into one oversized universal APK.
+
+The batch API processes one image at a time to limit peak memory. Tiny is the default first pass; the combined profile runs Small only if Tiny's field/text confidence falls below the configured threshold.
 
 
 ## Auction chart trace (schema 1.1)
