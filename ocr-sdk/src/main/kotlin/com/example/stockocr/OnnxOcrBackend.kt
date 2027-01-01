@@ -62,7 +62,7 @@ internal class OnnxOcrBackend(
     private fun assetFile(assetPath: String): File = synchronized(assetInstallLock) {
         val output = File(
             appContext.filesDir,
-            "stockocr/${appContext.applicationInfo.lastUpdateTime}/$assetPath"
+            "stockocr/${appContext.packageManager.getPackageInfo(appContext.packageName, 0).lastUpdateTime}/$assetPath"
         )
         if (output.isFile && output.length() > 0) return@synchronized output
         output.parentFile?.mkdirs()
