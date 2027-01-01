@@ -38,6 +38,18 @@ internal class StockFieldExtractor {
         val ask = sidePrices(lines, listOf("卖一", "卖1", "卖2", "卖二", "卖3", "卖三", "卖4", "卖四", "卖5", "卖五"))
         val auctionTime = Regex("(?:09:2[0-9]|09:30)(?::[0-5]\\d)?")
             .find(allText)?.value
+        val volumeRatio = valueNearLabel(lines, listOf("量比"))
+        val auctionAmount = quantityNearLabel(
+            lines, listOf("集合竞价金额", "竞价金额", "竞价额"), shareUnits = false
+        )?.let(::toWanIfUnitKnown)
+        val auctionTurnoverRate = percentNearLabel(lines, listOf("竞价换手率", "换手率"))
+        val floatMarketCap = quantityNearLabel(
+            lines, listOf("流通市值"), shareUnits = false
+        )?.let(::toYiIfUnitKnown)
+        val sealSuccess = percentNearLabel(lines, listOf("封板成功率", "涨停成功率"))
+        val limitUpCount = valueNearLabel(lines, listOf("近一年涨停次数", "一年涨停次数"))
+        val nextOpen = percentNearLabel(lines, listOf("次日开盘", "涨停次日开盘"))
+        val nextClose = percentNearLabel(lines, listOf("次日收盘", "涨停次日收盘"))
 
         if (price == null) warnings += "未识别到最新价"
         if (change == null) warnings += "未识别到涨跌幅"
@@ -64,7 +76,15 @@ internal class StockFieldExtractor {
             turnover = turnover,
             bidPrices = bid,
             askPrices = ask,
-            auctionTime = auctionTime
+            auctionTime = auctionTime,
+            volumeRatio = volumeRatio,
+            auctionAmountWan = auctionAmount,
+            auctionTurnoverRate = auctionTurnoverRate,
+            floatMarketCapYi = floatMarketCap,
+            limitUpSealSuccessRate = sealSuccess,
+            limitUpCountOneYear = limitUpCount,
+            nextDayOpenChangePercent = nextOpen,
+            nextDayCloseChangePercent = nextClose
         ) to warnings
     }
 
@@ -112,8 +132,7 @@ internal class StockFieldExtractor {
             if (labels.none(text::contains)) continue
             percent.find(text)?.value?.let { return normalizePercent(it) }
         }
-        return lines.asSequence().mapNotNull { percent.find(normalize(it.text))?.value }
-            .firstOrNull()?.let(::normalizePercent)
+        return null
     }
 
     private fun quantityNearLabel(
@@ -149,7 +168,33 @@ internal class StockFieldExtractor {
             .take(5)
             .toList()
 
-    private fun normalize(text: String): String = text
+    private fun toWanIfUnitKnown(value: String): String {
+        val normalized = normalize(value)
+        val amount = quantity.find(normalized)?.value ?: return value
+        val suffix = amount.dropWhile { it.isDigit() || it == ',' || it == '.' || it == '+' || it == '-' }
+        val numberValue = amount.takeWhile { it.isDigit() || it == ',' || it == '.' || it == '+' || it == '-' }
+        val number = BigDecimal(numberValue.replace(",", ""))
+        return when (suffix) {
+            "亿", "亿元" -> number.multiply(BigDecimal("10000")).stripTrailingZeros().toPlainString()
+            "元" -> number.divide(BigDecimal("10000")).stripTrailingZeros().toPlainString()
+            else -> normalizeNumber(numberValue)
+        }
+    }
+
+    private fun toYiIfUnitKnown(value: String): String {
+        val normalized = normalize(value)
+        val amount = quantity.find(normalized)?.value ?: return value
+        val suffix = amount.dropWhile { it.isDigit() || it == ',' || it == '.' || it == '+' || it == '-' }
+        val numberValue = amount.takeWhile { it.isDigit() || it == ',' || it == '.' || it == '+' || it == '-' }
+        val number = BigDecimal(numberValue.replace(",", ""))
+        return when (suffix) {
+            "万", "万元" -> number.divide(BigDecimal("10000")).stripTrailingZeros().toPlainString()
+            "元" -> number.divide(BigDecimal("100000000")).stripTrailingZeros().toPlainString()
+            else -> normalizeNumber(numberValue)
+        }
+    }
+
+    private fun normalize(text: String): String =
         .replace('：', ':')
         .replace('，', ',')
         .replace('％', '%')
