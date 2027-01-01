@@ -47,6 +47,6 @@ class StockOcrTsvTest {
         )
         val output = StockOcrTsv.encode(StockOcrBatchResult(listOf(result)), includeHeader = false)
         assertEquals(36, output.split('\t').size)
-        assertTrue(output.startsWith("甲 乙 丙\t"))
+        assertEquals("甲 乙 丙", output.split('\t')[1])
     }
 }
