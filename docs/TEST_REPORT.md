@@ -6,12 +6,20 @@ Date: 2027-01-01
 ## Verified in GitHub Actions
 
 - Python OCR-evaluation regression suite passed.
-- Android unit tests: 10 passed, 0 failed, 0 ignored (3 field-extractor, 5 CTC-decoder, 2 field-catalog tests).
+- Android unit tests: **15 passed, 0 failed, 0 ignored** (3 field-extractor, 5 CTC-decoder, 2 field-catalog, 5 PP-OCRv6 input-geometry tests).
 - PP-OCRv6 Tiny and Small detector/recognizer assets downloaded and packaged.
-- `:ocr-sdk:assembleRelease` produced the AAR; `:app:assembleDebug` produced the Demo APK.
-- Verified run: [GitHub Actions run 53105658762](https://github.com/111212111/-1.1/actions/runs/53105658762), commit `e31663d787998db32df50fb6623fa0072917bd00`.
+- `:ocr-sdk:assembleRelease` produced the AAR; `:app:assembleDebug` produced separate ABI-specific Demo APKs.
+- Verified run: [GitHub Actions run 53106083686](https://github.com/111212111/-1.1/actions/runs/53106083686), code commit `4fe14a9cbb7f21e1ad08d334a4688da9a9920812`.
 
-The first universal debug APK measured 108,570,245 bytes and bundled ONNX Runtime native libraries for four ABIs. A follow-up change now emits separate `arm64-v8a` and `armeabi-v7a` APKs; its build and artifact sizes are pending. The AAR measured 31,940,241 bytes and contains all four offline OCR models plus their dictionaries and inference configuration files.
+## Build artifact sizes
+
+| Artifact | Size |
+|---|---:|
+| Demo APK — arm64-v8a | 52,628,339 bytes (about 50.2 MiB) |
+| Demo APK — armeabi-v7a | 47,718,955 bytes (about 45.5 MiB) |
+| OCR SDK AAR | 31,954,298 bytes (about 30.5 MiB) |
+
+The earlier universal debug APK measured 108,570,245 bytes. ABI splitting reduced each installable APK by bundling only its matching ONNX Runtime native library. The AAR contains the four offline PP-OCRv6 model weights, dictionaries, and inference configuration files.
 
 ## Not yet measured
 
