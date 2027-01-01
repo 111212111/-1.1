@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
                     jsonResult = json
                     tsvResult = tsv
                     showingTsv = true
-                    saveHistory(json, tsv, inputs.size)
+                    saveHistory(json, tsv, inputs.size, profile.name)
                     output.text = tsv
                     progress.visibility = ProgressBar.GONE
                 }
@@ -249,13 +249,14 @@ class MainActivity : ComponentActivity() {
             .put("elapsedMs", elapsedTotal)
     }
 
-    private fun saveHistory(json: String, tsv: String, imageCount: Int) {
+    private fun saveHistory(json: String, tsv: String, imageCount: Int, modelProfile: String) {
         val store = historyStore()
         val records = runCatching { JSONArray(store.getString("records", "[]")) }.getOrElse { JSONArray() }
         val summary = summarize(json)
         val record = JSONObject()
             .put("time", System.currentTimeMillis())
             .put("imageCount", imageCount)
+            .put("modelProfile", modelProfile)
             .put("json", json)
             .put("tsv", tsv)
             .put("stockSummary", summary.optString("stockSummary"))
@@ -300,24 +301,150 @@ class MainActivity : ComponentActivity() {
         jsonResult = record.optString("json")
         tsvResult = record.optString("tsv")
         showingTsv = true
+        output.text = tsvResult.orEmpty()
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(record.optLong("time")))
         val legacySummary = if (record.has("stockSummary")) JSONObject() else summarize(record.optString("json", "{}"))
         val details = buildString {
-            append("识别时间：$time\\n")
-            append("截图数量：${record.optInt("imageCount")}\\n")
-            append("来源：${record.optString("sourceSummary", legacySummary.optString("sourceSummary", "来源未知"))}\\n")
-            append("股票：${record.optString("stockSummary", legacySummary.optString("stockSummary", "股票信息未记录"))}\\n")
-            append("平均置信度：%.1f%%\\n".format(Locale.getDefault(), record.optDouble("averageConfidence", legacySummary.optDouble("averageConfidence")) * 100))
-            append("识别耗时：${record.optLong("elapsedMs", legacySummary.optLong("elapsedMs"))} ms\\n")
-            append("警告数量：${record.optInt("warningCount", legacySummary.optInt("warningCount"))}\\n\\n")
-            append("下方主界面可切换显示 TSV / JSON。")
+            append("识别时间：" + time + "\n")
+            append("截图数量：" + record.optInt("imageCount") + " 张\n")
+            append("模型配置：" + record.optString("modelProfile", "历史版本") + "\n")
+            append("来源：" + record.optString("sourceSummary", legacySummary.optString("sourceSummary", "来源未知")) + "\n")
+            append("股票：" + record.optString("stockSummary", legacySummary.optString("stockSummary", "股票信息未记录")) + "\n")
+            append("平均置信度：%.1f%%\n".format(Locale.getDefault(), record.optDouble("averageConfidence", legacySummary.optDouble("averageConfidence")) * 100))
+            append("总识别耗时：" + record.optLong("elapsedMs", legacySummary.optLong("elapsedMs")) + " ms\n")
+            append("警告数量：" + record.optInt("warningCount", legacySummary.optInt("warningCount")) + " 条\n\n")
+            append("可查看本批每只股票的36字段结果，以及每张截图的识别文本、置信度、模型复核和竞价曲线覆盖情况。")
         }
-        output.text = tsvResult
-        AlertDialog.Builder(this).setTitle("历史识别详情")
+        AlertDialog.Builder(this).setTitle("历史识别批次详情")
             .setMessage(details)
-            .setPositiveButton("显示 TSV") { _, _ -> showTsv() }
-            .setNeutralButton("显示 JSON") { _, _ -> showJson() }
+            .setPositiveButton("查看36字段") { _, _ -> showHistoryStockFields(record) }
+            .setNeutralButton("逐图识别详情") { _, _ -> showHistoryImageList(record) }
             .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    private fun showHistoryStockFields(record: JSONObject) {
+        val rows = record.optString("tsv").lineSequence().filter { it.isNotBlank() }.toList()
+        if (rows.size < 2) {
+            AlertDialog.Builder(this).setTitle("历史字段详情")
+                .setMessage("该批次没有可读取的TSV字段记录。")
+                .setPositiveButton("关闭", null).show()
+            return
+        }
+        val headers = rows.first().split('\t')
+        val stockRows = rows.drop(1).map { it.split('\t') }
+        val labels = stockRows.map { values ->
+            val name = values.getOrNull(1).orEmpty().ifBlank { "未识别名称" }
+            val code = values.getOrNull(2).orEmpty().ifBlank { "代码缺失" }
+            name + "（" + code + "）"
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("选择股票查看36字段")
+            .setItems(labels) { _, which ->
+                val values = stockRows[which]
+                val body = headers.mapIndexed { index, header ->
+                    val value = values.getOrNull(index).orEmpty().ifBlank { "空（未识别或不由OCR填写）" }
+                    header + "：" + value
+                }.joinToString("\n")
+                showScrollableDialog(labels[which], body)
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    private fun showHistoryImageList(record: JSONObject) {
+        val root = runCatching { JSONObject(record.optString("json", "{}")) }.getOrElse { JSONObject() }
+        val results = root.optJSONArray("results") ?: JSONArray()
+        if (results.length() == 0) {
+            AlertDialog.Builder(this).setTitle("逐图识别详情")
+                .setMessage("该历史批次没有逐图识别结果。")
+                .setPositiveButton("关闭", null).show()
+            return
+        }
+        val images = Array(results.length()) { index -> results.getJSONObject(index) }
+        val labels = Array(results.length()) { index ->
+            val item = images[index]
+            val phase = if (item.optString("phase") == "MORNING") "早盘" else "收盘"
+            val app = when (item.optString("sourceApp")) {
+                "EAST_MONEY" -> "东方财富"
+                "TONG_HUASHUN" -> "同花顺"
+                else -> "来源待识别"
+            }
+            val confidence = "%.1f%%".format(Locale.getDefault(), item.optDouble("confidence") * 100)
+            phase + " · " + app + " · 置信度 " + confidence + " · " + item.optLong("elapsedMs") + " ms"
+        }
+        AlertDialog.Builder(this).setTitle("逐张截图识别记录（" + results.length() + "张）")
+            .setItems(labels) { _, which -> showHistoryImageDetail(images[which]) }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    private fun showHistoryImageDetail(item: JSONObject) {
+        val image = item.optJSONObject("image") ?: JSONObject()
+        val fields = item.optJSONObject("fields") ?: JSONObject()
+        val detections = item.optJSONArray("detections") ?: JSONArray()
+        val warnings = item.optJSONArray("warnings") ?: JSONArray()
+        val chart = item.optJSONObject("auctionChart")
+        val body = buildString {
+            append("截图：" + item.optString("id") + "\n")
+            append("阶段：" + item.optString("phase") + "\n")
+            append("来源：" + item.optString("sourceApp") + "\n")
+            append("尺寸：" + image.optInt("width") + " × " + image.optInt("height") + "\n")
+            append("置信度：%.1f%%\n".format(Locale.getDefault(), item.optDouble("confidence") * 100))
+            append("是否使用Small复核：" + (if (item.optBoolean("usedFallbackModel")) "是" else "否") + "\n")
+            append("识别耗时：" + item.optLong("elapsedMs") + " ms\n\n")
+            append("字段提取：\n")
+            val keys = fields.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = fields.opt(key)
+                if (value != null && value != JSONObject.NULL && value.toString().isNotBlank()) {
+                    append(key + "：" + value + "\n")
+                }
+            }
+            append("\n识别文本框（" + detections.length() + "个）：\n")
+            for (index in 0 until detections.length()) {
+                val detection = detections.optJSONObject(index) ?: continue
+                append(detection.optString("text") + "  [" + detection.optString("region") + ", ")
+                append("%.2f".format(Locale.getDefault(), detection.optDouble("confidence")))
+                append("]\n")
+            }
+            if (chart != null) {
+                append("\n集合竞价曲线：采样点 " + (chart.optJSONArray("samples")?.length() ?: 0) + "，")
+                append("曲线覆盖率 %.1f%%，红绿柱覆盖率 %.1f%%\n".format(
+                    Locale.getDefault(), chart.optDouble("lineCoverage") * 100,
+                    chart.optDouble("barCoverage") * 100
+                ))
+                val chartWarnings = chart.optJSONArray("warnings") ?: JSONArray()
+                for (index in 0 until chartWarnings.length()) {
+                    append("曲线提示：" + chartWarnings.optString(index) + "\n")
+                }
+            }
+            append("\n识别警告（" + warnings.length() + "条）：\n")
+            for (index in 0 until warnings.length()) append("• " + warnings.optString(index) + "\n")
+        }
+        showScrollableDialog("单张截图识别详情", body)
+    }
+
+    private fun showScrollableDialog(title: String, body: String) {
+        val textView = TextView(this).apply {
+            text = body
+            textSize = 14f
+            setTextIsSelectable(true)
+            setPadding(32, 20, 32, 20)
+        }
+        val scroll = ScrollView(this).apply {
+            addView(textView, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.65f).toInt()
+            )
+        }
+        AlertDialog.Builder(this).setTitle(title)
+            .setView(scroll)
+            .setPositiveButton("关闭", null)
             .show()
     }
 
