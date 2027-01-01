@@ -79,6 +79,26 @@ class EvaluatorTests(unittest.TestCase):
         self.assertIsNone(chart["line_mae"])
         self.assertEqual(chart["bars"], 0)
 
+    def test_key_field_accuracy_missing_wrong_and_low_confidence_are_reported(self):
+        labels = [labeled("one", stockCode="000001", lastPrice="10.5",
+                          changePercent="2.3%", stockName="测试")]
+        predictions = [{
+            "id": "one",
+            "fields": labeled("one", stockCode="000001", lastPrice=None,
+                              changePercent="2.0%", stockName="错误")["fields"],
+            "confidence": 0.62,
+        }]
+        metrics = evaluate(labels, predictions)
+        self.assertEqual(metrics["key_field_count"], 7)
+        self.assertEqual(metrics["key_field_correct"], 1)
+        self.assertEqual(metrics["missing_fields"], 1)
+        self.assertEqual(metrics["wrong_fields"], 2)
+        self.assertEqual(metrics["low_confidence_images"], 1)
+
+    def test_unlabeled_extra_prediction_is_reported(self):
+        metrics = evaluate([labeled("one")], [labeled("one"), labeled("extra")])
+        self.assertEqual(metrics["extra_ids"], ["extra"])
+
     def test_invalid_chart_annotation_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "finite normalized"):
             evaluate_chart({"linePoints": [{"x": float("nan"), "y": 0.5}]}, None)
