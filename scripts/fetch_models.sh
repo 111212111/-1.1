@@ -32,8 +32,12 @@ fetch_model() {
   cp "$onnx" "$destination/$kind.onnx"
   local yml
   yml="$(find "$extracted" -type f -name inference.yml -print -quit)"
-  if [[ -n "$yml" ]]; then
-    cp "$yml" "$destination/${kind}-inference.yml"
+  if [[ "$kind" == "rec" ]]; then
+    if [[ -z "$yml" || ! -s "$yml" ]]; then
+      echo "Recognition model config inference.yml is missing for $model" >&2
+      exit 1
+    fi
+    cp "$yml" "$destination/rec-inference.yml"
   fi
   if [[ "$kind" == "rec" ]]; then
     local dict_name
