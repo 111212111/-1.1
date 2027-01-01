@@ -2,7 +2,9 @@ package com.example.stockocr
 
 import android.content.Context
 import android.graphics.Bitmap
+import ai.onnxruntime.OnnxSequence
 import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OnnxValue
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
@@ -98,28 +100,29 @@ internal class OnnxOcrBackend(
         val input = OnnxTensor.createTensor(environment, FloatBuffer.wrap(pixels), shape)
         try {
             session.run(mapOf(session.inputNames.first() to input)).use { result ->
-                val output = result[0] as? OnnxTensor
-                    ?: throw StockOcrException("Detection model returned a non-tensor output")
-                val info = output.info as TensorInfo
-                val dims = info.shape
-                if (dims.size < 2) throw StockOcrException("Unexpected detection output shape")
-                val mapHeight = dims[dims.size - 2].toInt()
-                val mapWidth = dims.last().toInt()
-                if (mapWidth <= 0 || mapHeight <= 0) {
-                    throw StockOcrException("Detection model returned an empty output map")
+                return withFloatTensorOutput(result[0], "Detection") { output ->
+                    val info = output.info as? TensorInfo
+                        ?: throw StockOcrException("Detection output is not a tensor with shape metadata")
+                    val dims = info.shape
+                    if (dims.size < 2) throw StockOcrException("Unexpected detection output shape: ${dims.contentToString()}")
+                    val mapHeight = dims[dims.size - 2].toInt()
+                    val mapWidth = dims.last().toInt()
+                    if (mapWidth <= 0 || mapHeight <= 0) {
+                        throw StockOcrException("Detection model returned an empty output map: ${dims.contentToString()}")
+                    }
+                    val values = FloatArray(mapHeight * mapWidth)
+                    output.floatBuffer.get(values)
+                    val boxThreshold = if (profile == "tiny") 0.4f else 0.45f
+                    connectedTextBoxes(
+                        values,
+                        mapWidth,
+                        mapHeight,
+                        bitmap.width,
+                        bitmap.height,
+                        boxThreshold,
+                        unclipRatio = 1.4f
+                    )
                 }
-                val values = FloatArray(mapHeight * mapWidth)
-                output.floatBuffer.get(values)
-                val boxThreshold = if (profile == "tiny") 0.4f else 0.45f
-                return connectedTextBoxes(
-                    values,
-                    mapWidth,
-                    mapHeight,
-                    bitmap.width,
-                    bitmap.height,
-                    boxThreshold,
-                    unclipRatio = 1.4f
-                )
             }
         } finally {
             input.close()
@@ -149,17 +152,62 @@ internal class OnnxOcrBackend(
         )
         try {
             session.run(mapOf(session.inputNames.first() to input)).use { result ->
-                val output = result[0] as? OnnxTensor
-                    ?: throw StockOcrException("Recognition model returned a non-tensor output")
-                val info = output.info as TensorInfo
-                val timeSteps = info.shape[info.shape.size - 2].toInt()
-                val classes = info.shape.last().toInt()
-                val logits = FloatArray(timeSteps * classes)
-                output.floatBuffer.get(logits)
-                return CtcDecoder.decode(logits, timeSteps, classes, dictionary)
+                return withFloatTensorOutput(result[0], "Recognition") { output ->
+                    val info = output.info as? TensorInfo
+                        ?: throw StockOcrException("Recognition output is not a tensor with shape metadata")
+                    val shape = info.shape
+                    if (shape.size < 2) {
+                        throw StockOcrException("Unexpected recognition output shape: ${shape.contentToString()}")
+                    }
+                    val timeSteps = shape[shape.size - 2].toInt()
+                    val classes = shape.last().toInt()
+                    if (timeSteps <= 0 || classes <= 1) {
+                        throw StockOcrException("Recognition model returned invalid logits shape: ${shape.contentToString()}")
+                    }
+                    val logits = FloatArray(timeSteps * classes)
+                    output.floatBuffer.get(logits)
+                    CtcDecoder.decode(logits, timeSteps, classes, dictionary)
+                }
             }
         } finally {
             input.close()
+        }
+    }
+
+    /**
+     * Paddle-exported ONNX graphs can expose a tensor directly or wrap a single
+     * tensor in an ONNX sequence. Unwrap that single-element sequence while the
+     * parent OrtSession.Result is alive, and close sequence-owned child values
+     * explicitly (ONNX Runtime does not close sequence elements for us).
+     */
+    private fun <T> withFloatTensorOutput(
+        value: OnnxValue?,
+        stage: String,
+        block: (OnnxTensor) -> T
+    ): T {
+        val output = value ?: throw StockOcrException("$stage model returned no output value")
+        return when (output) {
+            is OnnxTensor -> block(output)
+            is OnnxSequence -> {
+                val elements = output.value
+                if (elements.size != 1) {
+                    throw StockOcrException(
+                        "$stage model returned an ONNX sequence with ${elements.size} elements; " +
+                            "expected exactly one tensor. Output type=${output.type}, info=${output.info}"
+                    )
+                }
+                val element = elements.single()
+                try {
+                    withFloatTensorOutput(element, stage, block)
+                } finally {
+                    element.close()
+                }
+            }
+            else -> throw StockOcrException(
+                "$stage model returned unsupported ONNX output type ${output.type}; " +
+                    "expected a float tensor or a single-element tensor sequence. " +
+                    "Output info=${output.info}"
+            )
         }
     }
 
