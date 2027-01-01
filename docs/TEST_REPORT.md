@@ -51,3 +51,19 @@ The report above records the earlier custom-backend revision and must not be tre
 - Latest source commit at this report update: `e81948065cecb68517fe31ee68d9b42d6d0a42de`.
 - Current GitHub Actions build: run `53120718007`, status pending at the time of this update. No APK/AAR from this migration is yet verified.
 - The previous successful build run `53112719880` predates the official SDK migration and does not validate the migrated implementation.
+
+
+## Latest phase-separated workflow build — 2027-01-01
+
+- Source branch: `feat/android-stock-ocr`
+- Build commit: `22c857ebb891030ee09eec8093db7f512d4680e7`
+- GitHub Actions run: [53153704742](https://github.com/111212111/-1.1/actions/runs/53153704742) — **success**
+- Python evaluation regression suite: passed.
+- Android unit tests: **30 passed, 0 failed, 0 ignored**.
+- `:ocr-sdk:assembleRelease` and `:app:assembleDebug`: passed.
+- Offline PP-OCRv6 Tiny/Small model assets were fetched and packaged.
+- Build artifacts: arm64-v8a APK 77,761,764 bytes (74.2 MiB); armeabi-v7a APK 64,594,076 bytes (61.6 MiB); AAR 32,089,305 bytes (30.6 MiB).
+- Added regression coverage for morning-only, closing-only, and incomplete mixed-phase batches. The demo now allows morning and closing recognition to run separately; grouped warnings are limited to phases included in the batch.
+- Local history now exposes per-stock 36-column details and per-image OCR text, confidence, fallback-model status, chart coverage, and warnings.
+
+This remains a **cloud build and unit-test verification only**. No target-phone installation/runtime test or genuine Tonghuashun/East Money annotated accuracy run has been completed. No real-screenshot accuracy or 99%+ acceptance claim is made.
