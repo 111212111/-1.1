@@ -1,6 +1,6 @@
 # Android A-share Screenshot OCR
 
-Offline Kotlin Android module and demo app for text/quote extraction from Tonghuashun and East Money auction timeline and order-book screenshots. The SDK offers PP-OCRv6 Tiny, Small, and Tiny-with-Small-fallback profiles, batch recognition for 1–10 images, coarse region labeling, field normalization, validation warnings, confidence ranking, and JSON output. It does not implement investment or trading analysis.
+Offline Kotlin Android module and demo app built around the official PaddlePaddle PaddleOCR Android SDK, with PP-OCRv6 Tiny/Small ONNX models, for text/quote extraction from Tonghuashun and East Money auction timeline and order-book screenshots. The SDK offers PP-OCRv6 Tiny, Small, and Tiny-with-Small-fallback profiles, batch recognition for 1–10 images, coarse region labeling, field normalization, validation warnings, confidence ranking, and JSON output. It does not implement investment or trading analysis.
 
 ## Build and run
 
@@ -20,7 +20,7 @@ Model files are shipped as Android assets in the APK/AAR and read from local sto
 
 ## Integration
 
-Add `ocr-sdk/` as an Android library module, then use the Kotlin API in [`docs/API.md`](docs/API.md). When consuming the AAR directly, also add `implementation("com.microsoft.onnxruntime:onnxruntime-android:1.21.1")`; AAR files do not bundle Maven transitive dependencies. OCR must run off the main thread. The example app is a minimal local screenshot picker and JSON exporter.
+Add `ocr-sdk/` as an Android library module, then use the Kotlin API in [`docs/API.md`](docs/API.md). When consuming the AAR directly, also add the runtime dependencies: `com.microsoft.onnxruntime:onnxruntime-android:1.21.1`, `com.quickbirdstudios:opencv:4.5.3`, and `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0`. AAR files do not bundle Maven transitive dependencies. OCR must run off the main thread. The example app is a minimal local screenshot picker and JSON exporter.
 
 ## Evaluation
 
