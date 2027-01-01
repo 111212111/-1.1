@@ -64,6 +64,80 @@ class StockOcrTsvTest {
     }
 
     @Test
+    fun mapsRecognizedMorningAndCloseFieldsToTheirCatalogColumns() {
+        fun result(
+            id: String,
+            phase: StockImagePhase,
+            fields: StockFields
+        ) = StockOcrResult(
+            id = id,
+            sourceApp = if (phase == StockImagePhase.MORNING) StockApp.EAST_MONEY else StockApp.TONG_HUASHUN,
+            imageWidth = 1080,
+            imageHeight = 2400,
+            fields = fields,
+            detections = emptyList(),
+            auctionChart = null,
+            warnings = if (id == "close-2") listOf("封板基因字段需人工复核") else emptyList(),
+            confidence = 0.9f,
+            usedFallbackModel = false,
+            elapsedMs = 100,
+            phase = phase
+        )
+
+        val batch = StockOcrBatchResult(listOf(
+            result(
+                "morning-1",
+                StockImagePhase.MORNING,
+                StockFields(
+                    stockCode = "600000",
+                    stockName = "浦发银行",
+                    changePercent = "+4.08%",
+                    volumeRatio = "1.35",
+                    auctionAmountWan = "1250",
+                    auctionTurnoverRate = "2.6%",
+                    floatMarketCapYi = "38.5"
+                )
+            ),
+            result("morning-2", StockImagePhase.MORNING, StockFields(stockCode = "600000", stockName = "浦发银行")),
+            result(
+                "close-1",
+                StockImagePhase.CLOSE,
+                StockFields(
+                    stockCode = "600000",
+                    stockName = "浦发银行",
+                    changePercent = "+3.21%",
+                    limitUpSealSuccessRate = "87.5%",
+                    limitUpCountOneYear = "9",
+                    nextDayOpenChangePercent = "3.33%",
+                    nextDayCloseChangePercent = "2.13%"
+                )
+            ),
+            result(
+                "close-2",
+                StockImagePhase.CLOSE,
+                StockFields(stockCode = "600000", stockName = "浦发银行")
+            )
+        ))
+
+        val row = batch.toTsv().lines()[1].split('\t')
+        assertEquals("浦发银行", row[1])
+        assertEquals("600000", row[2])
+        assertEquals("+4.08%", row[11])
+        assertEquals("1.35", row[12])
+        assertEquals("1250", row[13])
+        assertEquals("2.6%", row[14])
+        assertEquals("3.51", row[15])
+        assertEquals("38.5", row[16])
+        assertEquals("+3.21%", row[27])
+        assertEquals("87.5%", row[31])
+        assertEquals("9", row[32])
+        assertEquals("3.33%", row[33])
+        assertEquals("2.13%", row[34])
+        assertTrue(row[5].isEmpty()) // Rule-engine-owned field remains blank.
+        assertTrue(row[35].contains("封板基因字段需人工复核"))
+    }
+
+    @Test
     fun exportsHeaderlessRowsAndSanitizesCellSeparators() {
         val result = StockOcrResult(
             id = "sample",
