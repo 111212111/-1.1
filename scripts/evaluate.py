@@ -14,6 +14,8 @@ FIELD_KEYS = (
     "bidPrices", "askPrices", "auctionTime",
 )
 CHART_LINE_TOLERANCE = 0.03
+LOW_CONFIDENCE_THRESHOLD = 0.78
+KEY_FIELD_KEYS = ("stockCode", "lastPrice", "changePercent", "openPrice", "highPrice", "lowPrice", "previousClose")
 
 
 def edit_distance(left: str, right: str) -> int:
@@ -126,6 +128,8 @@ def evaluate(labels: list[dict], predictions: list[dict]) -> dict:
     predicted_by_id = {item["id"]: item for item in predictions}
     per_field = defaultdict(lambda: [0, 0])
     total_fields = correct_fields = edits = reference_characters = 0
+    key_total = key_correct = missing_fields = wrong_fields = 0
+    low_confidence_images = 0
     exact_images = 0
     confidence_bins = [[0, 0] for _ in range(5)]
     chart_totals = evaluate_chart(None, None)
@@ -150,10 +154,21 @@ def evaluate(labels: list[dict], predictions: list[dict]) -> dict:
             edits += edit_distance(target_text, predicted_text)
             reference_characters += len(target_text)
             image_exact = image_exact and is_correct
+            target_present = target is not None and target_text != ""
+            predicted_present = predicted is not None and predicted_text != ""
+            if target_present and not predicted_present:
+                missing_fields += 1
+            elif not is_correct:
+                wrong_fields += 1
+            if key in KEY_FIELD_KEYS:
+                key_total += 1
+                key_correct += is_correct
 
         exact_images += image_exact
         confidence = finite_number(actual.get("confidence", 0.0)) if actual else 0.0
         confidence = min(1.0, max(0.0, confidence or 0.0))
+        if actual is not None and confidence < LOW_CONFIDENCE_THRESHOLD:
+            low_confidence_images += 1
         bin_index = min(4, math.floor(confidence * 5))
         confidence_bins[bin_index][0] += 1
         confidence_bins[bin_index][1] += image_exact
@@ -189,6 +204,10 @@ def evaluate(labels: list[dict], predictions: list[dict]) -> dict:
         "image_count": len(labels), "field_count": total_fields,
         "correct_fields": correct_fields, "exact_images": exact_images,
         "edits": edits, "reference_characters": reference_characters,
+        "key_field_count": key_total, "key_field_correct": key_correct,
+        "missing_fields": missing_fields, "wrong_fields": wrong_fields,
+        "low_confidence_images": low_confidence_images,
+        "low_confidence_threshold": LOW_CONFIDENCE_THRESHOLD,
         "per_field": dict(per_field), "confidence_bins": confidence_bins,
         "chart": chart_totals, "missing_ids": missing, "extra_ids": extra,
     }
@@ -213,6 +232,12 @@ def main() -> None:
         print(f"Character error rate: {metrics['edits']}/{metrics['reference_characters']} ({cer:.2%})")
     else:
         print(f"Character error rate: N/A (0 reference characters; {metrics['edits']} edit operations)")
+    if metrics["key_field_count"]:
+        print(f"Key-field exact match: {metrics['key_field_correct']}/{metrics['key_field_count']} "
+              f"({metrics['key_field_correct'] / metrics['key_field_count']:.2%})")
+    print(f"Missing fields: {metrics['missing_fields']}; wrong fields: {metrics['wrong_fields']}")
+    print(f"Low-confidence images (<{metrics['low_confidence_threshold']:.0%}): "
+          f"{metrics['low_confidence_images']}/{metrics['image_count']}")
     print("Per-field exact match:")
     for key in FIELD_KEYS:
         count, correct = metrics["per_field"][key]
