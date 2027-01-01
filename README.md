@@ -31,3 +31,4 @@ python3 scripts/evaluate.py --predictions results.json --labels labeled-results.
 ```
 
 Only use screenshots for which you have the right to test and retain. Redact personal/account data before storing fixtures. Real-device accuracy and latency require a documented run on genuine, consented screenshots.
+The SDK also exposes `StockOcrEngine.getFieldCatalog()` (catalog version 36.1), which maps all 36 workflow columns to their source and processing owner. Rule-engine judgments, user-supplied values, and post-close fields remain outside OCR extraction.
