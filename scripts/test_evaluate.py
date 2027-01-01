@@ -41,6 +41,20 @@ class EvaluatorTests(unittest.TestCase):
         metrics = evaluate(labels, predictions)
         self.assertEqual(metrics["per_field"]["bidPrices"], [1, 0])
 
+    def test_unannotated_fields_are_excluded_from_accuracy_denominators(self):
+        labels = [{"id": "partial", "fields": {"stockCode": "000001", "lastPrice": None}}]
+        predictions = [{
+            "id": "partial",
+            "fields": {"stockCode": "000001", "lastPrice": None, "changePercent": "9.9%"},
+            "confidence": 0.91,
+        }]
+        metrics = evaluate(labels, predictions)
+        self.assertEqual(metrics["field_count"], 2)
+        self.assertEqual(metrics["correct_fields"], 2)
+        self.assertEqual(metrics["key_field_count"], 2)
+        self.assertEqual(metrics["key_field_correct"], 2)
+        self.assertEqual(metrics["per_field"].keys(), {"stockCode", "lastPrice"})
+
     def test_duplicate_ids_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "Duplicate image id"):
             evaluate([labeled("same"), labeled("same")], [])
