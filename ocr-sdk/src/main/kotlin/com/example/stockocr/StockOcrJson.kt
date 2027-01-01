@@ -81,4 +81,12 @@ internal object StockOcrJson {
         .put("bidPrices", JSONArray(value.bidPrices))
         .put("askPrices", JSONArray(value.askPrices))
         .put("auctionTime", value.auctionTime ?: JSONObject.NULL)
+        .put("volumeRatio", value.volumeRatio ?: JSONObject.NULL)
+        .put("auctionAmountWan", value.auctionAmountWan ?: JSONObject.NULL)
+        .put("auctionTurnoverRate", value.auctionTurnoverRate ?: JSONObject.NULL)
+        .put("floatMarketCapYi", value.floatMarketCapYi ?: JSONObject.NULL)
+        .put("limitUpSealSuccessRate", value.limitUpSealSuccessRate ?: JSONObject.NULL)
+        .put("limitUpCountOneYear", value.limitUpCountOneYear ?: JSONObject.NULL)
+        .put("nextDayOpenChangePercent", value.nextDayOpenChangePercent ?: JSONObject.NULL)
+        .put("nextDayCloseChangePercent", value.nextDayCloseChangePercent ?: JSONObject.NULL)
 }
