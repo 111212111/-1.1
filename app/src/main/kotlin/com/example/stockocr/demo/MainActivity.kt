@@ -235,9 +235,10 @@ class MainActivity : ComponentActivity() {
             val item = records.getJSONObject(index)
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(item.getLong("time")))
             val confidence = "%.1f%%".format(Locale.getDefault(), item.optDouble("averageConfidence") * 100)
-            val stockSummary = item.optString("stockSummary", "股票信息未记录")
-            val source = item.optString("sourceSummary", "来源未知")
-            val warningCount = item.optInt("warningCount")
+            val legacySummary = if (item.has("stockSummary")) JSONObject() else summarize(item.optString("json", "{}"))
+            val stockSummary = item.optString("stockSummary", legacySummary.optString("stockSummary", "股票信息未记录"))
+            val source = item.optString("sourceSummary", legacySummary.optString("sourceSummary", "来源未知"))
+            val warningCount = item.optInt("warningCount", legacySummary.optInt("warningCount"))
             "$time\\n$source · ${item.optInt("imageCount")} 张 · 置信度 $confidence\\n$stockSummary\\n警告 $warningCount 条 · 耗时 ${item.optLong("elapsedMs")} ms"
         }
         AlertDialog.Builder(this).setTitle("历史识别记录（最近 100 次）")
@@ -255,14 +256,15 @@ class MainActivity : ComponentActivity() {
         tsvResult = record.optString("tsv")
         showingTsv = true
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(record.optLong("time")))
+        val legacySummary = if (record.has("stockSummary")) JSONObject() else summarize(record.optString("json", "{}"))
         val details = buildString {
             append("识别时间：$time\\n")
             append("截图数量：${record.optInt("imageCount")}\\n")
-            append("来源：${record.optString("sourceSummary")}\\n")
-            append("股票：${record.optString("stockSummary")}\\n")
-            append("平均置信度：%.1f%%\\n".format(Locale.getDefault(), record.optDouble("averageConfidence") * 100))
-            append("识别耗时：${record.optLong("elapsedMs")} ms\\n")
-            append("警告数量：${record.optInt("warningCount")}\\n\\n")
+            append("来源：${record.optString("sourceSummary", legacySummary.optString("sourceSummary", "来源未知"))}\\n")
+            append("股票：${record.optString("stockSummary", legacySummary.optString("stockSummary", "股票信息未记录"))}\\n")
+            append("平均置信度：%.1f%%\\n".format(Locale.getDefault(), record.optDouble("averageConfidence", legacySummary.optDouble("averageConfidence")) * 100))
+            append("识别耗时：${record.optLong("elapsedMs", legacySummary.optLong("elapsedMs"))} ms\\n")
+            append("警告数量：${record.optInt("warningCount", legacySummary.optInt("warningCount"))}\\n\\n")
             append("下方主界面可切换显示 TSV / JSON。")
         }
         output.text = tsvResult
