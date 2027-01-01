@@ -5,12 +5,25 @@ import org.json.JSONObject
 
 internal object StockOcrJson {
     fun encode(batch: StockOcrBatchResult): String = JSONObject()
-        .put("schemaVersion", "1.1")
+        .put("schemaVersion", "1.2")
+        .put("stocks", JSONArray().apply {
+            batch.stockRecords.forEach { stock ->
+                put(JSONObject()
+                    .put("stockCode", stock.stockCode ?: JSONObject.NULL)
+                    .put("stockName", stock.stockName ?: JSONObject.NULL)
+                    .put("auctionChangePercent", stock.auctionChangePercent ?: JSONObject.NULL)
+                    .put("closeChangePercent", stock.closeChangePercent ?: JSONObject.NULL)
+                    .put("morningImageIds", JSONArray(stock.morningImageIds))
+                    .put("closeImageIds", JSONArray(stock.closeImageIds))
+                    .put("warnings", JSONArray(stock.warnings)))
+            }
+        })
         .put("results", JSONArray().apply {
             batch.results.forEach { result ->
                 put(JSONObject()
                     .put("id", result.id)
                     .put("sourceApp", result.sourceApp.name)
+                    .put("phase", result.phase.name)
                     .put("image", JSONObject()
                         .put("width", result.imageWidth)
                         .put("height", result.imageHeight))
