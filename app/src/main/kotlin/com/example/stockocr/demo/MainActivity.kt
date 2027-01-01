@@ -18,6 +18,7 @@ import com.example.stockocr.OcrModelProfile
 import com.example.stockocr.StockImage
 import com.example.stockocr.StockOcrConfig
 import com.example.stockocr.StockOcrEngine
+import java.io.OutputStreamWriter
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
@@ -27,6 +28,24 @@ class MainActivity : ComponentActivity() {
     private lateinit var profiles: RadioGroup
     private var selectedImages: List<Uri> = emptyList()
     private var jsonResult: String? = null
+    private var tsvResult: String? = null
+
+    private val tsvSaver = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/tab-separated-values")
+    ) { uri ->
+        val content = tsvResult
+        if (uri != null && content != null) {
+            runCatching {
+                contentResolver.openOutputStream(uri)?.use { stream ->
+                    OutputStreamWriter(stream, Charsets.UTF_8).use { it.write(content) }
+                } ?: error("无法创建 TSV 文件")
+            }.onSuccess {
+                output.text = "TSV 文件已保存。"
+            }.onFailure { error ->
+                output.text = "TSV 保存失败：${error.message}"
+            }
+        }
+    }
 
     private val imagePicker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -69,6 +88,10 @@ class MainActivity : ComponentActivity() {
         content.addView(Button(this).apply {
             text = "导出 / 分享 JSON"
             setOnClickListener { shareJson() }
+        })
+        content.addView(Button(this).apply {
+            text = "保存 36 列 TSV 文件"
+            setOnClickListener { saveTsv() }
         })
         progress = ProgressBar(this).apply { visibility = ProgressBar.GONE }
         content.addView(progress)
@@ -114,9 +137,12 @@ class MainActivity : ComponentActivity() {
                 }
                 val activeEngine = StockOcrEngine.create(this, StockOcrConfig(modelProfile = profile))
                 engine = activeEngine
-                val json = activeEngine.recognize(inputs).toJson()
+                val batch = activeEngine.recognize(inputs)
+                val json = batch.toJson()
+                val tsv = batch.toTsv()
                 runOnUiThread {
                     jsonResult = json
+                    tsvResult = tsv
                     output.text = json
                     progress.visibility = ProgressBar.GONE
                 }
@@ -130,6 +156,14 @@ class MainActivity : ComponentActivity() {
                 inputs.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
             }
         }
+    }
+
+    private fun saveTsv() {
+        if (tsvResult == null) {
+            output.text = "尚无 TSV 结果，请先运行识别。"
+            return
+        }
+        tsvSaver.launch("stock_ocr_36_fields.tsv")
     }
 
     private fun shareJson() {
