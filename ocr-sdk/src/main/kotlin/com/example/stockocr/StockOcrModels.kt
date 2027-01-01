@@ -21,6 +21,7 @@ data class AuctionChartTrace(
 )
 
 enum class StockApp { AUTO, TONG_HUASHUN, EAST_MONEY }
+enum class StockImagePhase { MORNING, CLOSE }
 enum class OcrModelProfile { TINY, SMALL, TINY_WITH_SMALL_FALLBACK }
 enum class OcrRegion { HEADER, CHART, QUOTE_PANEL, ORDER_BOOK, OTHER }
 
@@ -29,17 +30,22 @@ data class StockOcrConfig(
     val app: StockApp = StockApp.AUTO,
     val cpuThreads: Int = 4,
     val minimumFallbackConfidence: Float = 0.78f,
-    val maximumBatchSize: Int = 10,
+    val maximumBatchSize: Int = 40,
     val auctionChartRegion: NormalizedRect = NormalizedRect.DEFAULT_AUCTION_CHART
 ) {
     init {
         require(cpuThreads > 0)
         require(minimumFallbackConfidence in 0f..1f)
-        require(maximumBatchSize in 1..10)
+        require(maximumBatchSize in 1..40)
     }
 }
 
-data class StockImage(val id: String, val bitmap: Bitmap)
+data class StockImage(
+    val id: String,
+    val bitmap: Bitmap,
+    val phase: StockImagePhase = StockImagePhase.MORNING,
+    val sourceAppHint: StockApp = StockApp.AUTO
+)
 
 data class TextDetection(
     val text: String, val confidence: Float,
@@ -61,7 +67,8 @@ data class StockOcrResult(
     val warnings: List<String>,
     val confidence: Float,
     val usedFallbackModel: Boolean,
-    val elapsedMs: Long
+    val elapsedMs: Long,
+    val phase: StockImagePhase = StockImagePhase.MORNING
 )
 
 data class StockFields(
@@ -80,7 +87,19 @@ data class StockFields(
     val auctionTime: String? = null
 )
 
+data class StockOcrStockRecord(
+    val stockCode: String?,
+    val stockName: String?,
+    val fields: StockFields,
+    val auctionChangePercent: String?,
+    val closeChangePercent: String?,
+    val morningImageIds: List<String>,
+    val closeImageIds: List<String>,
+    val warnings: List<String>
+)
+
 data class StockOcrBatchResult(val results: List<StockOcrResult>) {
+    val stockRecords: List<StockOcrStockRecord> get() = StockOcrAggregator.aggregate(results)
     fun toJson(): String = StockOcrJson.encode(this)
     fun toTsv(includeHeader: Boolean = true): String = StockOcrTsv.encode(this, includeHeader)
 }
