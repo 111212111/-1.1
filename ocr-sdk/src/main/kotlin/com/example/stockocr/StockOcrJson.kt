@@ -89,4 +89,7 @@ internal object StockOcrJson {
         .put("limitUpCountOneYear", value.limitUpCountOneYear ?: JSONObject.NULL)
         .put("nextDayOpenChangePercent", value.nextDayOpenChangePercent ?: JSONObject.NULL)
         .put("nextDayCloseChangePercent", value.nextDayCloseChangePercent ?: JSONObject.NULL)
+        .put("tradeDate", value.tradeDate ?: JSONObject.NULL)
+        .put("isFirstBoard", value.isFirstBoard ?: JSONObject.NULL)
+        .put("boardHeight", value.boardHeight ?: JSONObject.NULL)
 }
