@@ -76,11 +76,11 @@ class MainActivity : ComponentActivity() {
         })
         content.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(Button(this).apply {
+            addView(Button(this@MainActivity).apply {
                 text = "显示 TSV"
                 setOnClickListener { showTsv() }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(Button(this).apply {
+            addView(Button(this@MainActivity).apply {
                 text = "显示 JSON"
                 setOnClickListener { showJson() }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
