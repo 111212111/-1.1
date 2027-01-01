@@ -67,3 +67,14 @@ The report above records the earlier custom-backend revision and must not be tre
 - Local history now exposes per-stock 36-column details and per-image OCR text, confidence, fallback-model status, chart coverage, and warnings.
 
 This remains a **cloud build and unit-test verification only**. No target-phone installation/runtime test or genuine Tonghuashun/East Money annotated accuracy run has been completed. No real-screenshot accuracy or 99%+ acceptance claim is made.
+
+
+## Evaluator missing-annotation fix — 2027-01-02
+
+- Source branch: `feat/android-stock-ocr`
+- Evaluator fix commit: `030c8caa98456352257c4b3ab9ca6822383c9c2d`
+- Regression-test commit: `66b1bd9abaf5dd6736dfd5c17ca0b7e433dc55a3`
+- GitHub Actions run: [53217553454](https://github.com/111212111/-1.1/actions/runs/53217553454) — **success**.
+- Python evaluator suite: **11 tests passed**. The new regression test confirms that fields omitted from a human annotation are excluded from accuracy denominators, while explicitly annotated `null` values remain scored as empty.
+- Android unit-test task completed successfully; AAR and Demo APK build tasks completed successfully; build and test-report artifacts were uploaded.
+- This run does not establish genuine screenshot accuracy. Human-annotated Tonghuashun/East Money data and target-phone runtime validation remain outstanding.
