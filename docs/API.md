@@ -41,3 +41,10 @@ Each result contains an `auctionChart` trace. The default normalized chart recta
 The analyzer emits up to 240 horizontal samples. `lineY` is the curve coordinate normalized within the chart rectangle (0 = top, 1 = bottom); `barHeight` is the maximum red/green vertical run normalized by chart height; `barColor` is RED, GREEN, or NONE. `lineCoverage` and `barCoverage` report the proportion of source columns containing a detected trace/bar. Low coverage is reported as a warning.
 
 This output is raw pixel geometry only. It does not convert curve coordinates to prices or timestamps, infer auction direction, classify fake orders, or make trading judgments. The default rectangle and color thresholds have not yet been calibrated against genuine Tonghuashun and East Money screenshots.
+
+
+## Human annotation format for auction chart evaluation
+
+The evaluator accepts an optional `auctionChart` label per image. `linePoints` contains manually sampled normalized coordinates `{x, y}`; `bars` contains manually annotated `{x, color, height}` samples, where color is RED, GREEN, or NONE. Coordinates and heights are relative to the chart rectangle and range from 0 to 1.
+
+The evaluator matches each annotation to the nearest predicted x sample and reports curve vertical mean absolute error (MAE), percentage within 3% of chart height, missing curve points, bar color accuracy, bar height MAE, and missing bars. Chart metrics remain separate from OCR field accuracy and whole-image exact match.
