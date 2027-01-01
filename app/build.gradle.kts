@@ -24,7 +24,7 @@ android {
         versionName = "0.1.0"
     }
 
-    // Keep the offline models in each APK, but include only one ONNX Runtime ABI per APK.
+    // Package offline models with one ONNX Runtime ABI per installable APK.
     splits {
         abi {
             isEnable = true
