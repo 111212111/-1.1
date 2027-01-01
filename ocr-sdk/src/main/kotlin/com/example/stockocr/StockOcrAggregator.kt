@@ -1,0 +1,72 @@
+package com.example.stockocr
+
+/**
+ * Joins the four screenshots belonging to a stock into one export row.
+ * Original per-image results remain available in JSON for audit and history.
+ */
+internal object StockOcrAggregator {
+    fun aggregate(results: List<StockOcrResult>): List<StockOcrStockRecord> {
+        if (results.isEmpty()) return emptyList()
+        val parent = IntArray(results.size) { it }
+        fun root(index: Int): Int {
+            var current = index
+            while (parent[current] != current) {
+                parent[current] = parent[parent[current]]
+                current = parent[current]
+            }
+            return current
+        }
+        fun union(a: Int, b: Int) {
+            val ra = root(a)
+            val rb = root(b)
+            if (ra != rb) parent[rb] = ra
+        }
+
+        val firstByCode = mutableMapOf<String, Int>()
+        val firstByName = mutableMapOf<String, Int>()
+        results.forEachIndexed { index, result ->
+            val code = result.fields.stockCode?.filter(Char::isDigit)?.takeIf { it.length == 6 }
+            val name = normalizeName(result.fields.stockName)
+            if (code != null) firstByCode.putIfAbsent(code, index)?.let { union(index, it) }
+            if (name != null) firstByName.putIfAbsent(name, index)?.let { union(index, it) }
+        }
+
+        return results.indices.groupBy { root(it) }.values.map { indexes ->
+            val images = indexes.map { results[it] }
+            val ranked = images.sortedByDescending { it.confidence }
+            val best = ranked.first().fields
+            val code = ranked.firstNotNullOfOrNull { it.fields.stockCode?.takeIf(String::isNotBlank) }
+            val name = ranked.firstNotNullOfOrNull { it.fields.stockName?.takeIf(String::isNotBlank) }
+            val morning = images.filter { it.phase == StockImagePhase.MORNING }
+            val close = images.filter { it.phase == StockImagePhase.CLOSE }
+            val warnings = mutableListOf<String>()
+            warnings += images.flatMap { it.warnings }
+            if (morning.size != 2) warnings += "早盘东方财富截图数量为 ${morning.size} 张，预期 2 张"
+            if (close.size != 2) warnings += "收盘同花顺截图数量为 ${close.size} 张，预期 2 张"
+            val auctionValues = distinctValues(morning.map { it.fields.changePercent })
+            val closeValues = distinctValues(close.map { it.fields.changePercent })
+            if (auctionValues.size > 1) warnings += "早盘竞价涨幅存在冲突，需复核：${auctionValues.joinToString("/")}"
+            if (closeValues.size > 1) warnings += "收盘涨幅存在冲突，需复核：${closeValues.joinToString("/")}"
+            StockOcrStockRecord(
+                stockCode = code,
+                stockName = name,
+                fields = best.copy(stockCode = code, stockName = name),
+                auctionChangePercent = preferredValue(morning),
+                closeChangePercent = preferredValue(close),
+                morningImageIds = morning.map { it.id },
+                closeImageIds = close.map { it.id },
+                warnings = warnings.distinct()
+            )
+        }.sortedBy { it.stockCode ?: it.stockName.orEmpty() }
+    }
+
+    private fun preferredValue(images: List<StockOcrResult>): String? =
+        images.sortedByDescending { it.confidence }
+            .firstNotNullOfOrNull { it.fields.changePercent?.takeIf(String::isNotBlank) }
+
+    private fun distinctValues(values: List<String?>): List<String> =
+        values.filterNotNull().map(String::trim).filter(String::isNotEmpty).distinct()
+
+    private fun normalizeName(value: String?): String? =
+        value?.filter(Char::isLetterOrDigit)?.uppercase()?.takeIf(String::isNotBlank)
+}
