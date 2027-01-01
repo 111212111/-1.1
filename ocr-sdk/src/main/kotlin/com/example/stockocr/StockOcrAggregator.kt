@@ -22,13 +22,24 @@ internal object StockOcrAggregator {
             if (ra != rb) parent[rb] = ra
         }
 
+        val codeByIndex = results.map { result ->
+            result.fields.stockCode?.filter(Char::isDigit)?.takeIf { it.length == 6 }
+        }
         val firstByCode = mutableMapOf<String, Int>()
-        val firstByName = mutableMapOf<String, Int>()
+        val indexesByName = mutableMapOf<String, MutableList<Int>>()
         results.forEachIndexed { index, result ->
-            val code = result.fields.stockCode?.filter(Char::isDigit)?.takeIf { it.length == 6 }
+            val code = codeByIndex[index]
             val name = normalizeName(result.fields.stockName)
             if (code != null) firstByCode.putIfAbsent(code, index)?.let { union(index, it) }
-            if (name != null) firstByName.putIfAbsent(name, index)?.let { union(index, it) }
+            if (name != null) indexesByName.getOrPut(name) { mutableListOf() }.add(index)
+        }
+        // Stock code is authoritative. Use name fallback only when it does not
+        // ambiguously point at multiple different six-digit stock codes.
+        indexesByName.values.forEach { indexes ->
+            val distinctCodes = indexes.mapNotNull { codeByIndex[it] }.distinct()
+            if (distinctCodes.size <= 1) {
+                indexes.drop(1).forEach { union(indexes.first(), it) }
+            }
         }
 
         return results.indices.groupBy { root(it) }.values.map { indexes ->
