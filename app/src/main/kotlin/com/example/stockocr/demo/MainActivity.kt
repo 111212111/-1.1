@@ -122,8 +122,8 @@ class MainActivity : ComponentActivity() {
     private fun updateSelectionSummary() {
         val morningStocks = morningImages.size / 2
         val closeStocks = closeImages.size / 2
-        output.text = "早盘东方财富：" + morningImages.size + " 张（" + morningStocks + " 只股票）\\n" +
-            "收盘同花顺：" + closeImages.size + " 张（" + closeStocks + " 只股票）\\n" +
+        output.text = "早盘东方财富：" + morningImages.size + " 张（" + morningStocks + " 只股票）\n" +
+            "收盘同花顺：" + closeImages.size + " 张（" + closeStocks + " 只股票）\n" +
             "早盘和收盘可以分开识别；已选择的每个阶段截图数量须为偶数，每阶段最多 10 只股票。"
     }
 
