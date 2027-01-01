@@ -46,6 +46,8 @@ internal object StockOcrAggregator {
             val images = indexes.map { results[it] }
             val ranked = images.sortedByDescending { it.confidence }
             val best = ranked.first().fields
+            val morningFields = morningBest(images)
+            val closeFields = closeBest(images)
             val code = ranked.firstNotNullOfOrNull { it.fields.stockCode?.takeIf(String::isNotBlank) }
             val name = ranked.firstNotNullOfOrNull { it.fields.stockName?.takeIf(String::isNotBlank) }
             val morning = images.filter { it.phase == StockImagePhase.MORNING }
@@ -61,7 +63,18 @@ internal object StockOcrAggregator {
             StockOcrStockRecord(
                 stockCode = code,
                 stockName = name,
-                fields = best.copy(stockCode = code, stockName = name),
+                fields = best.copy(
+                    stockCode = code,
+                    stockName = name,
+                    volumeRatio = morningFields?.volumeRatio ?: best.volumeRatio,
+                    auctionAmountWan = morningFields?.auctionAmountWan ?: best.auctionAmountWan,
+                    auctionTurnoverRate = morningFields?.auctionTurnoverRate ?: best.auctionTurnoverRate,
+                    floatMarketCapYi = morningFields?.floatMarketCapYi ?: best.floatMarketCapYi,
+                    limitUpSealSuccessRate = closeFields?.limitUpSealSuccessRate ?: best.limitUpSealSuccessRate,
+                    limitUpCountOneYear = closeFields?.limitUpCountOneYear ?: best.limitUpCountOneYear,
+                    nextDayOpenChangePercent = closeFields?.nextDayOpenChangePercent ?: best.nextDayOpenChangePercent,
+                    nextDayCloseChangePercent = closeFields?.nextDayCloseChangePercent ?: best.nextDayCloseChangePercent
+                ),
                 auctionChangePercent = preferredValue(morning),
                 closeChangePercent = preferredValue(close),
                 morningImageIds = morning.map { it.id },
@@ -70,6 +83,14 @@ internal object StockOcrAggregator {
             )
         }.sortedBy { it.stockCode ?: it.stockName.orEmpty() }
     }
+
+    private fun morningBest(images: List<StockOcrResult>): StockFields? =
+        images.filter { it.phase == StockImagePhase.MORNING }
+            .maxByOrNull { it.confidence }?.fields
+
+    private fun closeBest(images: List<StockOcrResult>): StockFields? =
+        images.filter { it.phase == StockImagePhase.CLOSE }
+            .maxByOrNull { it.confidence }?.fields
 
     private fun preferredValue(images: List<StockOcrResult>): String? =
         images.sortedByDescending { it.confidence }
