@@ -14,7 +14,9 @@
 
 package com.paddle.ocr.engine
 
+import ai.onnxruntime.OnnxSequence
 import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OnnxValue
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
@@ -140,9 +142,9 @@ class ORTSessionManager(
                 val outputName = session.outputNames.iterator().next()
                 val ortValue = result.get(outputName)
                     .orElseThrow { Exception("No output tensor found") }
-                val outputTensor = ortValue as? OnnxTensor
-                    ?: throw Exception("Output is not an ONNX tensor")
-                Pair(copyFloatBuffer(outputTensor.floatBuffer), outputTensor.info.shape)
+                withFloatTensorOutput(ortValue) { outputTensor ->
+                    Pair(copyFloatBuffer(outputTensor.floatBuffer), outputTensor.info.shape)
+                }
             } catch (t: Throwable) {
                 throw OCRError.InferenceFailed(modelName, t)
             }
@@ -150,6 +152,35 @@ class ORTSessionManager(
             result.close()
         }
     }
+
+    /**
+     * Paddle-exported ONNX models may return a tensor directly or wrap one
+     * tensor in an ONNX sequence. Unwrap the single tensor while the parent
+     * session result is alive and close sequence-owned child values explicitly.
+     */
+    private fun <T> withFloatTensorOutput(value: OnnxValue, block: (OnnxTensor) -> T): T =
+        when (value) {
+            is OnnxTensor -> block(value)
+            is OnnxSequence -> {
+                val elements = value.value
+                if (elements.size != 1) {
+                    throw Exception(
+                        "Expected a single tensor in ONNX sequence, got ${elements.size}; " +
+                            "output type=${value.type}, info=${value.info}"
+                    )
+                }
+                val element = elements.single()
+                try {
+                    withFloatTensorOutput(element, block)
+                } finally {
+                    element.close()
+                }
+            }
+            else -> throw Exception(
+                "Unsupported ONNX output type ${value.type}; expected tensor or single-element tensor sequence. " +
+                    "Output info=${value.info}"
+            )
+        }
 
     private fun copyFloatBuffer(buffer: FloatBuffer): FloatArray {
         val duplicate = buffer.duplicate()
