@@ -71,7 +71,7 @@ class StockOcrEngine private constructor(
         require(!image.bitmap.isRecycled) { "Bitmap ${image.id} is recycled" }
 
         val primaryResult = runOfficial(primaryOcr, image.bitmap)
-        var detections = primaryResult.toStockDetections()
+        var detections = primaryResult.toStockDetections(image.bitmap.width, image.bitmap.height)
         var (fields, warnings) = extractor.extract(detections, image.bitmap.width, image.bitmap.height)
         var confidence = resultConfidence(detections, fields)
         var fallback = false
@@ -84,7 +84,7 @@ class StockOcrEngine private constructor(
                     .also { fallbackOcr = it }
             }
             val smallRaw = runOfficial(small, image.bitmap)
-            val smallDetections = smallRaw.toStockDetections()
+            val smallDetections = smallRaw.toStockDetections(image.bitmap.width, image.bitmap.height)
             val (smallFields, smallWarnings) = extractor.extract(
                 smallDetections,
                 image.bitmap.width,
@@ -119,14 +119,14 @@ class StockOcrEngine private constructor(
     private fun runOfficial(engine: PaddleOCR, bitmap: Bitmap): OCRRunResult =
         runBlocking { engine.recognize(bitmap) }
 
-    private fun OCRRunResult.toStockDetections(): List<TextDetection> =
+    private fun OCRRunResult.toStockDetections(imageWidth: Int, imageHeight: Int): List<TextDetection> =
         results.mapNotNull { item ->
             val points = item.box.points
             if (points.size != 4) return@mapNotNull null
-            val left = floor(points.minOf { it.x }.toDouble()).toInt().coerceAtLeast(0)
-            val top = floor(points.minOf { it.y }.toDouble()).toInt().coerceAtLeast(0)
-            val right = ceil(points.maxOf { it.x }.toDouble()).toInt().coerceAtLeast(left + 1)
-            val bottom = ceil(points.maxOf { it.y }.toDouble()).toInt().coerceAtLeast(top + 1)
+            val left = floor(points.minOf { it.x }.toDouble()).toInt().coerceIn(0, imageWidth - 1)
+            val top = floor(points.minOf { it.y }.toDouble()).toInt().coerceIn(0, imageHeight - 1)
+            val right = ceil(points.maxOf { it.x }.toDouble()).toInt().coerceIn(left + 1, imageWidth)
+            val bottom = ceil(points.maxOf { it.y }.toDouble()).toInt().coerceIn(top + 1, imageHeight)
             if (item.text.isBlank()) null else TextDetection(
                 text = item.text,
                 confidence = item.confidence.coerceIn(0f, 1f),
