@@ -122,6 +122,9 @@ class StockOcrEngine private constructor(
 
     companion object {
         @JvmStatic
+        fun getFieldCatalog(): List<StockFieldDefinition> = StockFieldCatalog.all
+
+        @JvmStatic
         @JvmOverloads
         fun create(context: Context, config: StockOcrConfig = StockOcrConfig()): StockOcrEngine =
             StockOcrEngine(context.applicationContext, config)

@@ -25,7 +25,7 @@ try {
 
 `StockOcrEngine.recognizeFiles` accepts readable local image files and disposes its decoded bitmaps. For `recognize`, bitmap ownership remains with the caller. The caller must provide 1–10 unique image IDs and recycle the bitmaps when finished.
 
-## Result contract (schema 1.0)
+## Field catalog (36.1)\n\n`StockOcrEngine.getFieldCatalog()` returns the stable 36-column field catalog from the current engine specification. Each entry includes its index, JSON/API key, Chinese column name, source, and handling owner. `OCR_VISIBLE` fields may be extracted from screenshots; `DETERMINISTIC_DERIVED` fields are calculated only from confirmed raw values; `ENGINE_REQUIRED`, `USER_INPUT`, and `POST_CLOSE` fields are deliberately not filled by the OCR module. In particular, this SDK does not decide official patterns, condition judgments, fake-order judgments, Primary/Secondary codes, or morning tiers.\n\n## Result contract (schema 1.0)
 
 Each result contains the source app guess, source image dimensions, normalized fields, text boxes with confidence and coarse region labels, warnings, an aggregate heuristic confidence, fallback usage, and elapsed milliseconds. Numeric fields are decimal strings without locale separators; `changePercent` includes `%`. Unknown values are JSON `null`. Confidence is a ranking signal, not a calibrated probability. This SDK extracts visible text and fields; it does not calculate trading signals or recommend trades.
 
