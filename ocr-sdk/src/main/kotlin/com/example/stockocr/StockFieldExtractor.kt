@@ -265,8 +265,11 @@ internal class StockFieldExtractor {
         normalizeNumber(value.removeSuffix("%")) + "%"
 
     private fun normalizeQuantity(value: String, shareUnits: Boolean): String {
-        val numberValue = number.find(value)?.value?.replace(",", "") ?: return value
-        val suffix = value.removePrefix(numberValue).trim()
+        // Keep the raw match for suffix extraction. Removing commas first and
+        // then calling removePrefix("1234") on "1,234手" loses the unit.
+        val rawNumber = number.find(value)?.value ?: return value
+        val numberValue = rawNumber.replace(",", "")
+        val suffix = value.removePrefix(rawNumber).trim()
         val multiplier = when (suffix) {
             "亿", "亿元" -> BigDecimal("100000000")
             "万", "万元" -> BigDecimal("10000")
