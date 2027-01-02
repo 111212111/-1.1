@@ -116,10 +116,26 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
         }
         val lineCoverage = lineCount.toFloat() / width
         val barCoverage = barCount.toFloat() / width
+        // Global coverage alone can hide a long blank interval when the rest
+        // of the curve is dense. Measure gaps after downsampling as well, so
+        // the warning reflects a visibly broken trace rather than only its
+        // total number of detected pixels.
+        var longestMissingSampleRun = 0
+        var currentMissingSampleRun = 0
+        for (sample in samples) {
+            if (sample.lineY == null) {
+                currentMissingSampleRun++
+                longestMissingSampleRun = max(longestMissingSampleRun, currentMissingSampleRun)
+            } else {
+                currentMissingSampleRun = 0
+            }
+        }
+        val longestGapRatio = longestMissingSampleRun.toFloat() / samples.size.coerceAtLeast(1)
         val warnings = buildList {
             if (lineCoverage < 0.15f) add("竞价曲线像素覆盖不足，无法可靠还原完整曲线")
             if (barCoverage < 0.01f) add("未检测到连续红绿柱，可能是截图未包含柱状区域或颜色主题不匹配")
             if (lineCoverage in 0.15f..<0.5f) add("竞价曲线存在较多缺失采样点")
+            if (longestGapRatio >= 0.05f) add("竞价曲线存在连续缺失区段，不能视为完整曲线")
         }
         return AuctionChartTrace(region, width, height, samples, lineCoverage, barCoverage, warnings)
     }
