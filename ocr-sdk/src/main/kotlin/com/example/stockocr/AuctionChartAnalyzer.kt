@@ -71,8 +71,8 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
             maxGreen = max(maxGreen, greenRun)
             if (chosenY != null) { lineCount++; previousY = chosenY }
             val color = when {
-                maxRed >= 2 && maxRed > maxGreen -> AuctionBarColor.RED
-                maxGreen >= 2 && maxGreen > maxRed -> AuctionBarColor.GREEN
+                maxRed >= 3 && maxRed > maxGreen -> AuctionBarColor.RED
+                maxGreen >= 3 && maxGreen > maxRed -> AuctionBarColor.GREEN
                 else -> AuctionBarColor.NONE
             }
             val run = max(maxRed, maxGreen)
