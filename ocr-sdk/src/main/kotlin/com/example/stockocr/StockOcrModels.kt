@@ -95,7 +95,9 @@ data class StockFields(
     val nextDayCloseChangePercent: String? = null,
     val tradeDate: String? = null,
     val isFirstBoard: String? = null,
-    val boardHeight: String? = null
+    val boardHeight: String? = null,
+    val bidVolumesHands: List<String> = emptyList(),
+    val askVolumesHands: List<String> = emptyList()
 )
 
 data class StockOcrStockRecord(
