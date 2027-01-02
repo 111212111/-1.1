@@ -201,11 +201,11 @@ internal class StockFieldExtractor {
             .mapNotNull { number.find(normalize(it.text))?.value }
             .firstOrNull()?.let(::normalizeNumber)
 
-    private fun sidePrices(lines: List<OcrLine>, labels: List<String>): List<String> =
-        lines.mapNotNull { line ->
+    private fun sidePrices(lines: List<OcrLine>, labels: List<String>): List<String?> =
+        lines.map { line ->
             val normalizedLine = normalize(line.text)
             val label = labels.sortedByDescending { it.length }
-                .firstOrNull(normalizedLine::contains) ?: return@mapNotNull null
+                .firstOrNull(normalizedLine::contains) ?: return@map null
             val labelItem = line.items.firstOrNull { normalize(it.text).contains(label) }
 
             // OCR may keep "买1 10.48" in one box, or split the label and
@@ -222,18 +222,18 @@ internal class StockFieldExtractor {
             }
             value?.let(::normalizeNumber)
         }
-            .take(5)
+            .filterIndexed { index, _ -> index < 5 }
 
     /**
      * Extract order-book sizes in hands. The first numeric token after a side
      * label is the quoted price; the next token is the displayed hand count.
      * Explicit 手 units are preferred. Missing sizes remain absent, never guessed.
      */
-    private fun sideVolumesHands(lines: List<OcrLine>, labels: List<String>): List<String> =
-        lines.mapNotNull { line ->
+    private fun sideVolumesHands(lines: List<OcrLine>, labels: List<String>): List<String?> =
+        lines.map { line ->
             val text = normalize(line.text)
             val label = labels.sortedByDescending { it.length }
-                .firstOrNull(text::contains) ?: return@mapNotNull null
+                .firstOrNull(text::contains) ?: return@map null
             val labelItem = line.items.firstOrNull { normalize(it.text).contains(label) }
             val tokens = if (labelItem != null) {
                 val inline = normalize(labelItem.text).substringAfter(label)
@@ -249,8 +249,8 @@ internal class StockFieldExtractor {
             } else {
                 quantity.findAll(text.substringAfter(label)).map { it.value }.toList()
             }
-            val sizeToken = tokens.getOrNull(1) ?: return@mapNotNull null
-            val numeric = number.find(sizeToken)?.value ?: return@mapNotNull null
+            val sizeToken = tokens.getOrNull(1) ?: return@map null
+            val numeric = number.find(sizeToken)?.value ?: return@map null
             normalizeNumber(numeric)
         }.take(5)
 
