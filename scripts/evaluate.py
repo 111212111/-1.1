@@ -8,10 +8,16 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+# Keep this list aligned with every field emitted by StockFields in
+# StockOcrModels.kt. Evaluating only a subset silently inflates reported accuracy.
 FIELD_KEYS = (
     "stockCode", "stockName", "lastPrice", "changePercent", "openPrice",
     "highPrice", "lowPrice", "previousClose", "volume", "turnover",
-    "bidPrices", "askPrices", "auctionTime",
+    "bidPrices", "askPrices", "auctionTime", "volumeRatio",
+    "auctionAmountWan", "auctionTurnoverRate", "floatMarketCapYi",
+    "limitUpSealSuccessRate", "limitUpCountOneYear",
+    "nextDayOpenChangePercent", "nextDayCloseChangePercent",
+    "tradeDate", "isFirstBoard", "boardHeight",
 )
 CHART_LINE_TOLERANCE = 0.03
 LOW_CONFIDENCE_THRESHOLD = 0.78
