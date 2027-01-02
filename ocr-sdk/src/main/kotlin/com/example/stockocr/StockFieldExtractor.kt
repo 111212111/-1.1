@@ -159,8 +159,14 @@ internal class StockFieldExtractor {
     private fun percentNearLabel(lines: List<OcrLine>, labels: List<String>): String? {
         for (line in lines) {
             val text = normalize(line.text)
-            if (labels.none(text::contains)) continue
-            percent.find(text)?.value?.let { return normalizePercent(it) }
+            // A row can contain several percentages (for example change,
+            // turnover and amplitude). Read only the value following the
+            // requested label; taking the first percent on the row can silently
+            // copy a neighboring field into the wrong catalog column.
+            val label = labels.sortedByDescending { it.length }
+                .firstOrNull(text::contains) ?: continue
+            val value = percent.find(text.substringAfter(label))?.value ?: continue
+            return normalizePercent(value)
         }
         return null
     }
