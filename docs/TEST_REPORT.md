@@ -168,10 +168,8 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 
 ## Complete OCR field evaluation coverage — 2027-01-02
 
-- The evaluator previously compared only 13 of the 24 fields emitted by the per-image `StockFields` result. This could overstate field accuracy by excluding 11 recognized fields.
-- `FIELD_KEYS` now covers all 24 fields emitted by `StockFields`, including volume ratio, auction amount/turnover rate, float market cap, limit-up statistics, next-day fields, trade date, and board labels.
-- Added a regression guard asserting the 24-field coverage and the seven key fields used for key-field accuracy.
-- Source commit: `3db24c808eb93baeaa5040467c7995556cf7a814`.
-- Test commit: `75dcf09d9e586210824b61c34fb36e3ed34e77d2`.
-- GitHub Actions verification is pending for the test commit. Until it passes, this evaluator change is not marked verified.
-- This corrects metric coverage; it does not itself measure OCR accuracy. Genuine annotated screenshots from both supported apps are still required for any real-world accuracy result.
+- The evaluator now covers all **26 fields** emitted by the per-image `StockFields` result. The catalog includes the five-level bid/ask prices and the corresponding `bidVolumesHands` and `askVolumesHands` arrays, as well as the remaining quote, auction, limit-up, next-day, date, and board fields.
+- The evaluator regression test asserts the complete 26-field coverage and separately guards the seven key fields used for key-field exact-match accuracy.
+- Python evaluation tests passed in GitHub Actions run [53255766555](https://github.com/111212111/-1.1/actions/runs/53255766555). The same run passed Android unit tests, PP-OCRv6 Tiny/Small model retrieval, AAR Release build, Demo APK Debug build, and artifact uploads.
+- Source branch: `feat/android-stock-ocr`; verified head commit: `e8da7021dc6f4b8d5965b6abdb10d39a91356cab`.
+- This is evaluator coverage and build verification, not an OCR accuracy result. Genuine human-annotated Tonghuashun/East Money screenshots and target-phone runtime tests remain outstanding. No 99%+ accuracy claim is made.
