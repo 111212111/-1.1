@@ -103,3 +103,12 @@ This remains a **cloud build and unit-test verification only**. No target-phone 
 - Source commit: `175a742231d9e77f532f6ebc7f71d8711dda761e`; regression test commit: `d6bf3f8f390776f30e63d285e690b7a9f515e7ec`; API documentation commit: `6c5d50129f996936f81d84187ec1638c44f5ad44`.
 - The regression test workflow is queued as run [53228584056](https://github.com/111212111/-1.1/actions/runs/53228584056). This change remains unverified until the full workflow succeeds.
 - This is synthetic pixel-level verification only; genuine Tonghuashun/East Money screenshot calibration and 99%+ accuracy acceptance remain outstanding.
+
+
+## Mixed-color auction bar bucket verification — 2027-01-02
+
+- Equal-height red and green bars that fall into the same downsampled sample bucket now produce the maximum observed bar height with color `NONE`; no arbitrary color is selected.
+- The regression fixture now respects the analyzer's minimum 16-sample setting and places both colors in the same three-column bucket.
+- Final test-fix commit: `42e5504acad2d37d7a74672412bc8d6b1050f4ff`.
+- GitHub Actions run: [53229029428](https://github.com/111212111/-1.1/actions/runs/53229029428) — **success**. Python evaluator, Android unit-test task, model-asset fetch/cache, AAR/Demo APK build, and artifact uploads all completed successfully.
+- This is synthetic chart-pixel regression coverage only. It does not establish real screenshot chart accuracy or the 99%+ OCR acceptance target.
