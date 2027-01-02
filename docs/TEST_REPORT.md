@@ -94,3 +94,12 @@ This remains a **cloud build and unit-test verification only**. No target-phone 
 - A further filter now requires a curve-color pixel to have horizontal support in an adjacent column (within two pixels vertically). This is intended to reject isolated colored UI marks, including marks before the tracked curve begins. A dedicated synthetic regression test was added.
 - Follow-up source/test/documentation commits: `e1fd7a979365d768aee4699be8fcf9612aa6f2c6`, `44d8beeffd5a1ff3f226d29ac6a4e9be723d7426`, and `07def3b978071d795c369a4eec53496f92fa40fe`. The horizontal-support change remains pending a complete CI run for the latest branch commit.
 - Synthetic tests verify pixel-level behavior only. They do not establish chart accuracy on real Tonghuashun/East Money screenshots or the 99%+ OCR acceptance target.
+
+
+## Auction bar color ambiguity handling — 2027-01-02
+
+- Downsampled chart buckets now preserve the maximum detected bar height but report color as `NONE` when equally high red and green bars compete in the same bucket. This avoids assigning an arbitrary direction/color to mixed evidence.
+- Added a synthetic regression test for equal-height red/green bars in one output bucket.
+- Source commit: `175a742231d9e77f532f6ebc7f71d8711dda761e`; regression test commit: `d6bf3f8f390776f30e63d285e690b7a9f515e7ec`; API documentation commit: `6c5d50129f996936f81d84187ec1638c44f5ad44`.
+- The regression test workflow is queued as run [53228584056](https://github.com/111212111/-1.1/actions/runs/53228584056). This change remains unverified until the full workflow succeeds.
+- This is synthetic pixel-level verification only; genuine Tonghuashun/East Money screenshot calibration and 99%+ accuracy acceptance remain outstanding.
