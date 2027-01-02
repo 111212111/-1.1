@@ -249,16 +249,19 @@ class MainActivity : ComponentActivity() {
     private fun historyRecords(): JSONArray {
         val preferences = getSharedPreferences("stock_ocr_history", MODE_PRIVATE)
         if (!preferences.getBoolean("sqlite_migrated", false)) {
-            val legacy = runCatching { JSONArray(preferences.getString("records", "[]")) }
-                .getOrElse { JSONArray() }
-            // Legacy SharedPreferences stored newest first; insert oldest first
-            // so SQLite retains the same ordering after assigning row IDs.
-            for (index in legacy.length() - 1 downTo 0) {
-                val item = legacy.optJSONObject(index) ?: continue
-                runCatching { historyDatabase.save(item) }
-            }
-            preferences.edit().putBoolean("sqlite_migrated", true).apply()
-            preferences.edit().remove("records").apply()
+            // Do not swallow malformed JSON or row-level migration failures:
+            // the legacy preference must remain intact until SQLite commits.
+            val legacyJson = preferences.getString("records", null)
+            val legacy = if (legacyJson.isNullOrBlank()) JSONArray() else JSONArray(legacyJson)
+            historyDatabase.migrateLegacy(legacy)
+
+            // SQLite owns the authoritative migration marker. If this preference
+            // commit is interrupted, the next read sees the SQLite marker and
+            // safely completes cleanup without inserting duplicate rows.
+            preferences.edit()
+                .putBoolean("sqlite_migrated", true)
+                .remove("records")
+                .commit()
         }
         return historyDatabase.readAll()
     }
@@ -319,7 +322,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showHistory() {
-        val records = runCatching { historyRecords() }.getOrElse { JSONArray() }
+        val records = runCatching { historyRecords() }.getOrElse { error ->
+            output.text = "历史记录读取或迁移失败，旧版记录未主动清除：${error.message ?: error.javaClass.simpleName}"
+            return
+        }
         if (records.length() == 0) {
             output.text = "暂无历史识别记录。完成一次识别后会自动保存。"
             return
