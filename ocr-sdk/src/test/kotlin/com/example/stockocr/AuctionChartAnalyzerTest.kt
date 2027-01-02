@@ -130,7 +130,7 @@ class AuctionChartAnalyzerTest {
     @Test fun scansCurveAndBarsAtChartEdgesWithoutNeighborOverflow() {
         val w = 40; val h = 30
         val pixels = IntArray(w * h) { 0xff202020.toInt() }
-        for (x in 0 until w) pixels[10 * w + x] = 0xffffff00.toInt()
+        for (x in 0 until w) pixels[4 * w + x] = 0xffffff00.toInt()
         for (y in 8 until 25) {
             pixels[y * w] = 0xffff2020.toInt()
             pixels[y * w + 1] = 0xffff2020.toInt()
