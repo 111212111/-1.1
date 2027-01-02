@@ -22,9 +22,6 @@ internal object StockOcrAggregator {
             if (ra != rb) parent[rb] = ra
         }
 
-        val hasMorningPhase = results.any { it.phase == StockImagePhase.MORNING }
-        val hasClosePhase = results.any { it.phase == StockImagePhase.CLOSE }
-
         val codeByIndex = results.map { result ->
             result.fields.stockCode?.filter(Char::isDigit)?.takeIf { it.length == 6 }
         }
@@ -57,8 +54,16 @@ internal object StockOcrAggregator {
             val close = images.filter { it.phase == StockImagePhase.CLOSE }
             val warnings = mutableListOf<String>()
             warnings += images.flatMap { it.warnings }
-            if (hasMorningPhase && morning.size != 2) warnings += "早盘东方财富截图数量为 ${morning.size} 张，预期 2 张"
-            if (hasClosePhase && close.size != 2) warnings += "收盘同花顺截图数量为 ${close.size} 张，预期 2 张"
+
+            // A phase count is meaningful only when this stock has at least one
+            // screenshot in that phase. Mixed batches may contain different stocks
+            // in the morning and closing runs.
+            if (morning.isNotEmpty() && morning.size != 2) {
+                warnings += "早盘东方财富截图数量为 ${morning.size} 张，预期 2 张"
+            }
+            if (close.isNotEmpty() && close.size != 2) {
+                warnings += "收盘同花顺截图数量为 ${close.size} 张，预期 2 张"
+            }
             val auctionValues = distinctValues(morning.map { it.fields.changePercent })
             val closeValues = distinctValues(close.map { it.fields.changePercent })
             val auctionChange = preferredValue(morning)
