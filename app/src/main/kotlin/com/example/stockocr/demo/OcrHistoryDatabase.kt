@@ -39,7 +39,58 @@ internal class OcrHistoryDatabase(context: Context) :
     }
 
     fun save(record: JSONObject) {
-        val values = android.content.ContentValues().apply {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insertOrThrow(TABLE, null, contentValues(record))
+            trimToLimit(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * Imports the legacy SharedPreferences history exactly once.
+     *
+     * The imported rows and migration marker share one SQLite transaction. If
+     * any row fails, neither the rows nor the marker are committed, so the
+     * caller can safely retain the legacy preference and retry next time.
+     */
+    fun migrateLegacy(records: JSONArray) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS $META_TABLE " +
+                    "(key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)"
+            )
+            val alreadyMigrated = db.query(
+                META_TABLE, arrayOf("value"), "key = ?",
+                arrayOf(LEGACY_MIGRATION_KEY), null, null, null
+            ).use { cursor -> cursor.moveToFirst() && cursor.getString(0) == "done" }
+
+            if (!alreadyMigrated) {
+                for (index in records.length() - 1 downTo 0) {
+                    val record = records.optJSONObject(index)
+                        ?: error("旧版历史记录第 ${index + 1} 条格式无效，已停止迁移")
+                    db.insertOrThrow(TABLE, null, contentValues(record))
+                }
+                trimToLimit(db)
+                val marker = android.content.ContentValues().apply {
+                    put("key", LEGACY_MIGRATION_KEY)
+                    put("value", "done")
+                }
+                db.insertOrThrow(META_TABLE, null, marker)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun contentValues(record: JSONObject) =
+        android.content.ContentValues().apply {
             put("time", record.optLong("time"))
             put("imageCount", record.optInt("imageCount"))
             put("modelProfile", record.optString("modelProfile"))
@@ -51,17 +102,12 @@ internal class OcrHistoryDatabase(context: Context) :
             put("averageConfidence", record.optDouble("averageConfidence"))
             put("elapsedMs", record.optLong("elapsedMs"))
         }
-        writableDatabase.beginTransaction()
-        try {
-            writableDatabase.insertOrThrow(TABLE, null, values)
-            writableDatabase.execSQL(
-                "DELETE FROM $TABLE WHERE id NOT IN " +
-                    "(SELECT id FROM $TABLE ORDER BY time DESC, id DESC LIMIT $MAX_RECORDS)"
-            )
-            writableDatabase.setTransactionSuccessful()
-        } finally {
-            writableDatabase.endTransaction()
-        }
+
+    private fun trimToLimit(db: SQLiteDatabase) {
+        db.execSQL(
+            "DELETE FROM $TABLE WHERE id NOT IN " +
+                "(SELECT id FROM $TABLE ORDER BY time DESC, id DESC LIMIT $MAX_RECORDS)"
+        )
     }
 
     fun readAll(): JSONArray {
@@ -100,6 +146,8 @@ internal class OcrHistoryDatabase(context: Context) :
         private const val DATABASE_NAME = "stock_ocr_history.db"
         private const val DATABASE_VERSION = 1
         private const val TABLE = "ocr_history"
+        private const val META_TABLE = "ocr_history_meta"
+        private const val LEGACY_MIGRATION_KEY = "shared_preferences_v1"
         private const val MAX_RECORDS = 100
     }
 }
