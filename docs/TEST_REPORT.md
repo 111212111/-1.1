@@ -203,3 +203,12 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 - A long blank interval is explicitly warned even when the curve is detected on both sides and total coverage remains high. The trace is not interpolated or presented as complete.
 - Added a synthetic regression test with a high-coverage but fragmented curve.
 - This change requires a fresh GitHub Actions run before it is considered verified. It does not replace calibration against genuine East Money/Tonghuashun screenshots.
+
+
+## Header code and percentage extraction regression coverage — 2027-01-02
+
+- Header stock-code extraction now searches left-to-right grouped header lines, recovering six-digit codes split across adjacent OCR boxes.
+- The supported leading-digit set remains `0/3/4/6/8/9` to avoid excluding supported mainland A-share market segments; the extractor does not treat arbitrary six-digit strings as valid codes.
+- Percentage extraction now accepts a numeric value when the OCR engine drops the percent glyph, because the adjacent field label supplies the unit. It rejects a candidate if another known percentage-field label appears before that number.
+- Added unit tests for a split `000721` code, an unsupported `500000` prefix, and a missing percent glyph.
+- GitHub Actions has not yet returned a run for these commits. The changes are committed but remain unverified by CI until a run completes.
