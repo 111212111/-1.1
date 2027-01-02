@@ -86,3 +86,11 @@ This remains a **cloud build and unit-test verification only**. No target-phone 
 - Auction curve tracking now limits vertical movement between adjacent columns. A disconnected colored UI element across a curve gap is left as a missing sample rather than being followed as part of the curve.
 - Added a synthetic regression test for this disconnected-object case. The curve-continuity source commit is `343da295724964c49da0a65637117e4b572406c5`; its run was superseded by the subsequent test commit before completion. The test commit is `f5d65c39d5da712bc471ad1117b077245b306048`.
 - The curve-continuity change is not yet marked verified until a complete workflow run for the latest test commit succeeds. Synthetic pixel tests do not replace calibration against human-annotated genuine screenshots.
+
+
+## Auction chart continuity verification — 2027-01-02
+
+- The vertical-continuity regression fixture was corrected to create a gap wider than one output sampling bucket. The corrected test commit `e44c60e530281b6d252c071af20ac93ef0eafb6b` passed GitHub Actions run [53223132379](https://github.com/111212111/-1.1/actions/runs/53223132379). Python evaluation tests, Android unit tests, AAR/Demo APK builds, and artifact uploads all passed.
+- A further filter now requires a curve-color pixel to have horizontal support in an adjacent column (within two pixels vertically). This is intended to reject isolated colored UI marks, including marks before the tracked curve begins. A dedicated synthetic regression test was added.
+- Follow-up source/test/documentation commits: `e1fd7a979365d768aee4699be8fcf9612aa6f2c6`, `44d8beeffd5a1ff3f226d29ac6a4e9be723d7426`, and `07def3b978071d795c369a4eec53496f92fa40fe`. The horizontal-support change remains pending a complete CI run for the latest branch commit.
+- Synthetic tests verify pixel-level behavior only. They do not establish chart accuracy on real Tonghuashun/East Money screenshots or the 99%+ OCR acceptance target.
