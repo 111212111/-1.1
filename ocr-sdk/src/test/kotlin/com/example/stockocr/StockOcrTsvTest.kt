@@ -304,7 +304,7 @@ class StockOcrTsvTest {
             usedFallbackModel = false,
             elapsedMs = 10
         )
-        val row = StockOcrTsv.encode(StockOcrBatchResult(listOf(result))).lines()[1].split('\\t')
+        val row = StockOcrTsv.encode(StockOcrBatchResult(listOf(result))).lines()[1].split('\t')
         assertEquals("78.704", row[17])
         assertEquals("3.156", row[18])
         assertEquals("24.93852978", row[19])
