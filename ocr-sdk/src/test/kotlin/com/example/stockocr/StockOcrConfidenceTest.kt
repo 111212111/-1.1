@@ -20,7 +20,8 @@ class StockOcrConfidenceTest {
             detection("现价", 500, 300, 0.90f),
             detection("10.5", 580, 300, 0.92f),
             detection("涨跌幅", 500, 340, 0.91f),
-            detection("1.2%", 590, 340, 0.93f)
+            detection("1.2%", 590, 340, 0.93f),
+            detection("行情 自选 交易", 20, 20, 0.05f)
         )
         val noisy = relevant + listOf(
             detection("自选 行情 交易 资讯", 20, 1800, 0.05f),
@@ -47,7 +48,8 @@ class StockOcrConfidenceTest {
             detection("现价", 500, 300, 0.40f),
             detection("10.5", 580, 300, 0.42f),
             detection("涨跌幅", 500, 340, 0.40f),
-            detection("1.2%", 590, 340, 0.42f)
+            detection("1.2%", 590, 340, 0.42f),
+            detection("行情 自选 交易", 20, 20, 1f)
         )
         val unrelatedHighConfidence = lowEvidence + listOf(
             detection("自选股 行情 交易", 20, 1800, 1f),
