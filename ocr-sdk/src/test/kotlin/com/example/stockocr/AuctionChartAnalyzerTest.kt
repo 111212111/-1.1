@@ -56,16 +56,16 @@ class AuctionChartAnalyzerTest {
     @Test fun marksEqualHeightMixedColorBarsAsAmbiguousWithinSampleBucket() {
         val w = 40; val h = 30
         val pixels = IntArray(w * h) { 0xff202020.toInt() }
-        // Analyzer(64) keeps these neighboring columns in one output bucket.
+        // The SDK enforces at least 16 samples; with width 40 this creates
+        // three-column buckets. Put equal-height red and green bars in bucket 2.
         for (y in 8 until 24) {
-            pixels[y * w + 8] = 0xffff2020.toInt()
-            pixels[y * w + 9] = 0xffff2020.toInt()
-            pixels[y * w + 10] = 0xff20dd20.toInt()
-            pixels[y * w + 11] = 0xff20dd20.toInt()
+            pixels[y * w + 6] = 0xffff2020.toInt()
+            pixels[y * w + 7] = 0xffff2020.toInt()
+            pixels[y * w + 8] = 0xff20dd20.toInt()
+            pixels[y * w + 9] = 0xff20dd20.toInt()
         }
-        // Ten output samples create four-column buckets, placing both colors together.
-        val trace = AuctionChartAnalyzer(10).analyzePixels(pixels, w, h, region)
-        val mixedBucket = trace.samples.first { it.x in 0.15f..0.35f }
+        val trace = AuctionChartAnalyzer(16).analyzePixels(pixels, w, h, region)
+        val mixedBucket = trace.samples.first { it.x in 0.15f..0.25f }
         assertTrue(mixedBucket.barHeight > 0.4f)
         assertEquals(AuctionBarColor.NONE, mixedBucket.barColor)
     }
