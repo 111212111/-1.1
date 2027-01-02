@@ -13,6 +13,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.example.stockocr.OcrModelProfile
@@ -201,13 +202,24 @@ class MainActivity : ComponentActivity() {
                 val batch = StockOcrBatchResult(imageResults)
                 val json = batch.toJson()
                 val tsv = batch.toTsv()
-                saveHistory(json, tsv, inputsToLoad.size, profile.name)
+                // A local history write failure must not discard an otherwise
+                // successful OCR batch or misreport inference as failed.
+                val historySaved = runCatching {
+                    saveHistory(json, tsv, inputsToLoad.size, profile.name)
+                }.isSuccess
                 runOnUiThread {
                     jsonResult = json
                     tsvResult = tsv
                     showingTsv = true
                     output.text = tsv
                     progress.visibility = ProgressBar.GONE
+                    if (!historySaved) {
+                        Toast.makeText(
+                            this,
+                            "识别已完成，但本地历史记录保存失败；当前结果仍可查看和分享。",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             } catch (error: Exception) {
                 runOnUiThread {
