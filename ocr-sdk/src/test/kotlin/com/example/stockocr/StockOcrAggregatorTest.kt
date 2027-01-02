@@ -66,6 +66,38 @@ class StockOcrAggregatorTest {
         assertTrue(morning.warnings.none { it.startsWith("收盘同花顺截图数量") })
     }
 
+    @Test
+    fun orderBookMetricsAlwaysComeFromMorningScreenshotPhase() {
+        val morning = result(
+            id = "morning",
+            fields = StockFields(
+                stockCode = "000001",
+                stockName = "平安银行",
+                bidPrices = listOf("10.48"),
+                askPrices = listOf("10.52"),
+                bidVolumesHands = listOf("751"),
+                askVolumesHands = listOf("30")
+            ),
+            phase = StockImagePhase.MORNING
+        )
+        val close = result(
+            id = "close",
+            fields = StockFields(
+                stockCode = "000001",
+                stockName = "平安银行",
+                bidPrices = listOf("99.99"),
+                askPrices = listOf("99.98"),
+                bidVolumesHands = listOf("9999"),
+                askVolumesHands = listOf("8888")
+            ),
+            phase = StockImagePhase.CLOSE
+        )
+        val record = StockOcrAggregator.aggregate(listOf(morning, close)).single()
+        val metrics = StockDerivedFields.orderBook(record.fields)
+        assertEquals("78.704", metrics.bestBidAmountWan)
+        assertEquals("3.156", metrics.bestAskAmountWan)
+    }
+
     private fun result(
         id: String,
         fields: StockFields,
