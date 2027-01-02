@@ -42,13 +42,20 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
                 val color = pixels[y * width + x]
                 val rank = lineRank(color, background)
                 if (rank > 0) {
-                    val continuity = previousY?.let {
-                        1f - min(1f, abs(y - it).toFloat() / max(1, height / 5))
-                    } ?: 0f
-                    val score = rank + continuity * 0.35f
-                    if (score > chosenScore) {
-                        chosenScore = score
-                        chosenY = y
+                    // Reject isolated colored UI text/icons far from the previous
+                    // curve point. A missing column stays missing rather than
+                    // jumping the trace to an unrelated object.
+                    val maximumStep = max(3, height / 8)
+                    val distance = previousY?.let { abs(y - it) }
+                    if (distance == null || distance <= maximumStep) {
+                        val continuity = distance?.let {
+                            1f - min(1f, it.toFloat() / maximumStep)
+                        } ?: 0f
+                        val score = rank + continuity * 0.35f
+                        if (score > chosenScore) {
+                            chosenScore = score
+                            chosenY = y
+                        }
                     }
                 }
                 when (barColor(color)) {
