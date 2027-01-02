@@ -14,10 +14,10 @@ internal class StockFieldExtractor {
     ): Pair<StockFields, List<String>> {
         val lines = groupLines(detections)
         val allText = lines.joinToString("\n") { it.text }
-        val headerText = detections.asSequence()
-            .filter { it.centerY < height * 0.35f }
-            .sortedBy { it.top }
-            .joinToString("") { it.text }
+        // Use line-grouped, left-to-right text for the header. Stock codes
+        // are sometimes split into adjacent OCR boxes (for example "000" + "721").
+        val headerLines = lines.filter { it.y < height * 0.35f }
+        val headerText = headerLines.joinToString("") { it.text }
         val warnings = mutableListOf<String>()
 
         val dateMatch = datePattern.find(allText)
@@ -41,10 +41,14 @@ internal class StockFieldExtractor {
             else -> null
         }
 
-        val code = detections.asSequence()
-            .filter { it.centerY < height * 0.35f }
-            .mapNotNull { Regex("(?<!\\d)([034689]\\d{5})(?!\\d)").find(it.text)?.groupValues?.get(1) }
-            .firstOrNull()
+        // Mainland A-share numeric prefixes are 0, 3, or 6. Search the
+        // joined header line as well as individual boxes to recover split codes.
+        val codePattern = Regex("(?<!\\d)([036]\\d{5})(?!\\d)")
+        val code = codePattern.find(headerText)?.groupValues?.get(1)
+            ?: detections.asSequence()
+                .filter { it.centerY < height * 0.35f }
+                .mapNotNull { codePattern.find(it.text)?.groupValues?.get(1) }
+                .firstOrNull()
         if (code == null) warnings += "未识别到有效的 6 位 A 股代码"
 
         val name = detections.asSequence()
@@ -163,14 +167,19 @@ internal class StockFieldExtractor {
     private fun percentNearLabel(lines: List<OcrLine>, labels: List<String>): String? {
         for (line in lines) {
             val text = normalize(line.text)
-            // A row can contain several percentages (for example change,
-            // turnover and amplitude). Read only the value following the
-            // requested label; taking the first percent on the row can silently
-            // copy a neighboring field into the wrong catalog column.
+            // A row can contain several percentages. Only accept the first
+            // numeric token after the requested label, and reject it if another
+            // known field label occurs first. Some OCR engines omit the % glyph;
+            // the explicit field label still establishes the unit.
             val label = labels.sortedByDescending { it.length }
                 .firstOrNull(text::contains) ?: continue
-            val value = percent.find(text.substringAfter(label))?.value ?: continue
-            return normalizePercent(value)
+            val remainder = text.substringAfter(label)
+            val match = percentValue.find(remainder) ?: continue
+            val prefix = remainder.substring(0, match.range.first)
+            if (percentageNeighborLabels.any(prefix::contains)) continue
+            return normalizePercent(match.value.replace(" ", "").let {
+                if (it.endsWith("%")) it else "$it%"
+            })
         }
         return null
     }
@@ -336,6 +345,11 @@ internal class StockFieldExtractor {
         private val number = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?")
         private val quantity = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?(?:亿手|万手|亿元|万元|亿|万|手|股|元)?")
         private val percent = Regex("[-+]?\\d+(?:\\.\\d+)?%")
+        private val percentValue = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?\\s*%?")
+        private val percentageNeighborLabels = listOf(
+            "涨跌幅", "涨幅", "涨跌", "换手率", "振幅", "量比",
+            "封板成功率", "涨停成功率", "次日开盘", "次日收盘"
+        )
         private val datePattern = Regex("(20\\d{2})[-/.年](\\d{1,2})[-/.月](\\d{1,2})(?:日)?")
         private val boardHeightPattern = Regex("(?<!\\d)(\\d{1,2})\\s*连板")
         private val labels = setOf(
