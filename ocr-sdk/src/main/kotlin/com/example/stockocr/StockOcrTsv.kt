@@ -15,6 +15,7 @@ object StockOcrTsv {
         if (includeHeader) lines += columns.joinToString("\t") { escape(it.name) }
         batch.stockRecords.forEach { stock ->
             val fields = stock.fields
+            val orderBook = StockDerivedFields.orderBook(fields)
             val knownValues = mapOf(
                 "tradeDate" to fields.tradeDate,
                 "stockName" to stock.stockName,
@@ -25,6 +26,10 @@ object StockOcrTsv {
                 "volumeRatio" to fields.volumeRatio,
                 "auctionAmountWan" to fields.auctionAmountWan,
                 "auctionTurnoverRate" to fields.auctionTurnoverRate,
+                "bestBidAmountWan" to orderBook.bestBidAmountWan,
+                "bestAskAmountWan" to orderBook.bestAskAmountWan,
+                "bidAskRatio" to orderBook.bidAskRatio,
+                "bidAskAmountDifferenceWan" to orderBook.bidAskAmountDifferenceWan,
                 "capitalStrength" to derivedCapitalStrength(
                     fields.volumeRatio,
                     fields.auctionTurnoverRate
