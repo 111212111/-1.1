@@ -59,3 +59,8 @@ The evaluator matches each annotation to the nearest predicted x sample and repo
 ## Demo app history
 
 Recognition batches are stored locally on the device. The history list summarizes the batch, and its detail view can display all 36 TSV columns for each stock or inspect individual screenshots, including recognized text boxes, confidence, Tiny/Small fallback usage, auction-chart trace coverage, and warnings. A historical batch can be switched back to its TSV or JSON output. No server or screenshot upload is used.
+
+
+### Auction bar bucket color ambiguity
+
+When a downsampled horizontal bucket contains equally high red and green bars, the sample retains the maximum height but reports the color as `NONE`. It does not select one color arbitrarily. A unique highest bar color is retained. This is a conservative ambiguity flag, not a claim that the underlying chart contains no bar.
