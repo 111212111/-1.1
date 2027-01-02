@@ -50,21 +50,28 @@ class StockOcrEngine private constructor(
 
     @Synchronized
     fun recognizeFiles(files: List<File>): StockOcrBatchResult {
+        check(!closed.get()) { "StockOcrEngine is closed" }
         require(files.size in 1..config.maximumBatchSize) {
             "Batch size must be between 1 and ${config.maximumBatchSize}"
         }
-        val bitmaps = mutableListOf<StockImage>()
-        return try {
-            files.forEachIndexed { index, file ->
-                require(file.isFile && file.canRead()) { "Image file is not readable: ${file.name}" }
-                val bitmap = BitmapFactory.decodeFile(file.absolutePath)
-                    ?: throw StockOcrException("Unable to decode image: ${file.name}")
-                bitmaps += StockImage(id = "$index-${file.name.ifBlank { "image" }}", bitmap = bitmap)
+        // Decode and release each file independently. Never retain a batch of
+        // full-resolution Bitmaps while processing the remaining screenshots.
+        val results = files.mapIndexed { index, file ->
+            require(file.isFile && file.canRead()) { "Image file is not readable: ${file.name}" }
+            val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+                ?: throw StockOcrException("Unable to decode image: ${file.name}")
+            try {
+                recognizeOne(
+                    StockImage(
+                        id = "$index-${file.name.ifBlank { "image" }}",
+                        bitmap = bitmap
+                    )
+                )
+            } finally {
+                if (!bitmap.isRecycled) bitmap.recycle()
             }
-            recognize(bitmaps)
-        } finally {
-            bitmaps.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
         }
+        return StockOcrBatchResult(results)
     }
 
     private fun recognizeOne(image: StockImage): StockOcrResult {
