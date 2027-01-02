@@ -311,7 +311,7 @@ class MainActivity : ComponentActivity() {
             val stockSummary = item.optString("stockSummary", legacySummary.optString("stockSummary", "股票信息未记录"))
             val source = item.optString("sourceSummary", legacySummary.optString("sourceSummary", "来源未知"))
             val warningCount = item.optInt("warningCount", legacySummary.optInt("warningCount"))
-            "$time\\n$source · ${item.optInt("imageCount")} 张 · 置信度 $confidence\\n$stockSummary\\n警告 $warningCount 条 · 耗时 ${item.optLong("elapsedMs")} ms"
+            "$time\n$source · ${item.optInt("imageCount")} 张 · 置信度 $confidence\n$stockSummary\n警告 $warningCount 条 · 耗时 ${item.optLong("elapsedMs")} ms"
         }
         AlertDialog.Builder(this).setTitle("历史识别记录（最近 100 次）")
             .setItems(items) { _, which -> showHistoryRecord(records.getJSONObject(which)) }
@@ -451,7 +451,7 @@ class MainActivity : ComponentActivity() {
                         val sample = samples.optJSONObject(sampleIndex) ?: return@forEach
                         val lineY = if (sample.isNull("lineY")) "缺失" else
                             "%.3f".format(Locale.getDefault(), sample.optDouble("lineY"))
-                        append("x=%.3f  y=%s  柱高=%.3f  柱色=%s\\n".format(
+                        append("x=%.3f  y=%s  柱高=%.3f  柱色=%s\n".format(
                             Locale.getDefault(), sample.optDouble("x"), lineY,
                             sample.optDouble("barHeight"), sample.optString("barColor")
                         ))
@@ -459,10 +459,10 @@ class MainActivity : ComponentActivity() {
                 }
                 val chartWarnings = chart.optJSONArray("warnings") ?: JSONArray()
                 for (index in 0 until chartWarnings.length()) {
-                    append("曲线提示：" + chartWarnings.optString(index) + "\\n")
+                    append("曲线提示：" + chartWarnings.optString(index) + "\n")
                 }
             }
-            append("\\n识别警告（" + warnings.length() + "条）：\\n")
+            append("\n识别警告（" + warnings.length() + "条）：\n")
             for (index in 0 until warnings.length()) append("• " + warnings.optString(index) + "\n")
         }
         showScrollableDialog("单张截图识别详情", body)
