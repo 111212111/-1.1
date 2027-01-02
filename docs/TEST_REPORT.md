@@ -195,3 +195,11 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 - Build artifact: [stock-ocr-android-build](https://github.com/111212111/-1.1/actions/runs/53258840285/artifacts/18449529535) (133,398,555 bytes; contains the workflow's APK/AAR outputs).
 - Test report artifact: [stock-ocr-test-reports](https://github.com/111212111/-1.1/actions/runs/53258840285/artifacts/18449479289).
 - This is cloud CI and synthetic regression verification only. Genuine screenshot accuracy, on-device inference, offline runtime, latency, and the 99%+ acceptance target remain unverified.
+
+
+## Auction curve gap-quality detection — 2027-01-02
+
+- Curve validation now checks both overall detected-pixel coverage and the longest consecutive missing interval in the downsampled trace.
+- A long blank interval is explicitly warned even when the curve is detected on both sides and total coverage remains high. The trace is not interpolated or presented as complete.
+- Added a synthetic regression test with a high-coverage but fragmented curve.
+- This change requires a fresh GitHub Actions run before it is considered verified. It does not replace calibration against genuine East Money/Tonghuashun screenshots.
