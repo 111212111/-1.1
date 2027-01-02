@@ -170,10 +170,10 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 
 - The evaluator initially compared only 13 of the then-current 24 fields emitted by the per-image `StockFields` result, which could overstate field accuracy.
 - The current `StockFields` model has 26 fields, including bid/ask level volumes. `FIELD_KEYS` covers all 26, and a regression guard checks the seven key fields used for key-field accuracy.
-- Added a regression guard asserting the 24-field coverage and the seven key fields used for key-field accuracy.
+- Added a regression guard asserting the 26-field coverage and the seven key fields used for key-field accuracy.
 - Source commit: `3db24c808eb93baeaa5040467c7995556cf7a814`.
 - Test commit: `75dcf09d9e586210824b61c34fb36e3ed34e77d2`.
-- GitHub Actions verification is pending for the test commit. Until it passes, this evaluator change is not marked verified.
+- The test commit is an ancestor of the current branch head, and the full workflow passed in run [53258174820](https://github.com/111212111/-1.1/actions/runs/53258174820).
 - This corrects metric coverage; it does not itself measure OCR accuracy. Genuine annotated screenshots from both supported apps are still required for any real-world accuracy result.
 
 ## Full-field evaluator verification — 2027-01-02
