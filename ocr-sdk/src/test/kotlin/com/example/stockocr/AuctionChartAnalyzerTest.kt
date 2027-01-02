@@ -126,6 +126,24 @@ class AuctionChartAnalyzerTest {
         assertTrue(trace.samples.all { it.barColor == AuctionBarColor.NONE && it.lineY == null })
     }
 
+
+    @Test fun scansCurveAndBarsAtChartEdgesWithoutNeighborOverflow() {
+        val w = 40; val h = 30
+        val pixels = IntArray(w * h) { 0xff202020.toInt() }
+        for (x in 0 until w) pixels[10 * w + x] = 0xffffff00.toInt()
+        for (y in 8 until 25) {
+            pixels[y * w] = 0xffff2020.toInt()
+            pixels[y * w + 1] = 0xffff2020.toInt()
+            pixels[y * w + (w - 1)] = 0xff20dd20.toInt()
+            pixels[y * w + (w - 2)] = 0xff20dd20.toInt()
+        }
+        val trace = analyzer.analyzePixels(pixels, w, h, region)
+        assertTrue(trace.lineCoverage > 0.9f)
+        assertTrue(trace.barCoverage > 0f)
+        assertTrue(trace.samples.any { it.barColor == AuctionBarColor.RED })
+        assertTrue(trace.samples.any { it.barColor == AuctionBarColor.GREEN })
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsInvalidChartRegion() { NormalizedRect(0.8f, 0f, 0.2f, 1f) }
 }
