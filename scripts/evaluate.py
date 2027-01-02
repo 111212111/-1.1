@@ -13,7 +13,7 @@ from typing import Any
 FIELD_KEYS = (
     "stockCode", "stockName", "lastPrice", "changePercent", "openPrice",
     "highPrice", "lowPrice", "previousClose", "volume", "turnover",
-    "bidPrices", "askPrices", "auctionTime", "volumeRatio",
+    "bidPrices", "askPrices", "bidVolumesHands", "askVolumesHands", "auctionTime", "volumeRatio",
     "auctionAmountWan", "auctionTurnoverRate", "floatMarketCapYi",
     "limitUpSealSuccessRate", "limitUpCountOneYear",
     "nextDayOpenChangePercent", "nextDayCloseChangePercent",
