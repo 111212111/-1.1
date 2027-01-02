@@ -21,6 +21,8 @@ import com.example.stockocr.StockImagePhase
 import com.example.stockocr.StockApp
 import com.example.stockocr.StockOcrConfig
 import com.example.stockocr.StockOcrEngine
+import com.example.stockocr.StockOcrBatchResult
+import com.example.stockocr.StockOcrResult
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Date
@@ -168,30 +170,38 @@ class MainActivity : ComponentActivity() {
             closeImages.map { it to StockImagePhase.CLOSE }
         val profile = OcrModelProfile.entries[profiles.checkedRadioButtonId]
         worker.execute {
-            val inputs = mutableListOf<StockImage>()
             var engine: StockOcrEngine? = null
             try {
-                inputsToLoad.forEachIndexed { index, (uri, phase) ->
-                    val bitmap = contentResolver.openInputStream(uri)?.use {
-                        BitmapFactory.decodeStream(it)
-                    } ?: error("无法读取图片：$uri")
-                    val source = if (phase == StockImagePhase.MORNING) StockApp.EAST_MONEY else StockApp.TONG_HUASHUN
-                    inputs += StockImage(
-                        id = "$index-${uri.lastPathSegment ?: "image"}",
-                        bitmap = bitmap,
-                        phase = phase,
-                        sourceAppHint = source
-                    )
-                }
                 val activeEngine = StockOcrEngine.create(
                     this,
                     StockOcrConfig(modelProfile = profile, maximumBatchSize = 40)
                 )
                 engine = activeEngine
-                val batch = activeEngine.recognize(inputs)
+                val imageResults = mutableListOf<StockOcrResult>()
+                inputsToLoad.forEachIndexed { index, (uri, phase) ->
+                    // Decode, recognize, and release one screenshot at a time.
+                    // Keeping a 40-image batch of full-resolution Bitmaps alive
+                    // can exhaust memory on ordinary Android phones.
+                    val bitmap = contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it)
+                    } ?: error("无法读取图片：$uri")
+                    try {
+                        val source = if (phase == StockImagePhase.MORNING) StockApp.EAST_MONEY else StockApp.TONG_HUASHUN
+                        val image = StockImage(
+                            id = "$index-${uri.lastPathSegment ?: "image"}",
+                            bitmap = bitmap,
+                            phase = phase,
+                            sourceAppHint = source
+                        )
+                        imageResults += activeEngine.recognize(listOf(image)).results
+                    } finally {
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                    }
+                }
+                val batch = StockOcrBatchResult(imageResults)
                 val json = batch.toJson()
                 val tsv = batch.toTsv()
-                saveHistory(json, tsv, inputs.size, profile.name)
+                saveHistory(json, tsv, inputsToLoad.size, profile.name)
                 runOnUiThread {
                     jsonResult = json
                     tsvResult = tsv
@@ -206,7 +216,6 @@ class MainActivity : ComponentActivity() {
                 }
             } finally {
                 engine?.close()
-                inputs.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
             }
         }
     }
