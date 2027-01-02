@@ -41,10 +41,10 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
             for (y in 0 until height) {
                 val color = pixels[y * width + x]
                 val rank = lineRank(color, background)
-                if (rank > 0) {
-                    // Reject isolated colored UI text/icons far from the previous
-                    // curve point. A missing column stays missing rather than
-                    // jumping the trace to an unrelated object.
+                if (rank > 0 && hasHorizontalSupport(pixels, width, height, x, y, background)) {
+                    // A curve pixel must connect to a similarly colored pixel in
+                    // an adjacent column. This rejects isolated vertical UI marks
+                    // even when they appear before the first tracked curve point.
                     val maximumStep = max(3, height / 8)
                     val distance = previousY?.let { abs(y - it) }
                     if (distance == null || distance <= maximumStep) {
@@ -100,6 +100,20 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
             if (lineCoverage in 0.15f..<0.5f) add("竞价曲线存在较多缺失采样点")
         }
         return AuctionChartTrace(region, width, height, samples, lineCoverage, barCoverage, warnings)
+    }
+
+    private fun hasHorizontalSupport(
+        pixels: IntArray, width: Int, height: Int, x: Int, y: Int, background: Float
+    ): Boolean {
+        for (neighborX in intArrayOf(x - 1, x + 1)) {
+            if (neighborX !in 0 until width) continue
+            val top = max(0, y - 2)
+            val bottom = min(height - 1, y + 2)
+            for (neighborY in top..bottom) {
+                if (lineRank(pixels[neighborY * width + neighborX], background) > 0) return true
+            }
+        }
+        return false
     }
 
     private fun lineRank(color: Int, background: Float): Int {
