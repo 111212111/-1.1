@@ -139,3 +139,13 @@ This remains a **cloud build and unit-test verification only**. No target-phone 
 - Build and test-report artifacts were uploaded: [Android build bundle](https://github.com/111212111/-1.1/actions/runs/53238955744/artifacts/18441771456) (133,360,695 bytes) and [test reports](https://github.com/111212111/-1.1/actions/runs/53238955744/artifacts/18440539946) (13,296 bytes). These are downloadable ZIP bundles, not the installed APK size.
 - History detail now presents auction-chart warnings in the dedicated curve-warning section and excludes duplicate copies from the general warning list.
 - Verification scope remains cloud compilation and automated tests. Genuine Tonghuashun/East Money screenshot accuracy, target-phone installation/runtime, offline inference on the target phone, and the 99%+ acceptance threshold remain unverified.
+
+
+## Sequential screenshot decoding in Demo app — 2027-01-02
+
+- Demo app source commit: `f9020b7d49165fd93cff0d4e135dcea5a8f4230c`.
+- API documentation commit: `c47fafd2c91aa962cd00f96b659bfed103ca93d3`.
+- The previous implementation decoded every selected full-resolution screenshot into a retained Bitmap list before inference. The Demo now decodes one URI, runs OCR for that image, recycles its Bitmap in a `finally` block, and then proceeds to the next image. The compact OCR results are aggregated after the loop.
+- This reduces peak screenshot-bitmap memory from potentially dozens of retained images to one active screenshot at a time. Model memory and accumulated OCR result data remain resident.
+- **Verification pending:** this source change has not yet been covered by a new GitHub Actions run. The most recent successful workflow predates this change. It must pass Android compilation/tests before being treated as verified.
+- This is a memory-lifecycle improvement only; it does not establish target-phone runtime, memory peak, latency, or OCR accuracy.
