@@ -1,6 +1,6 @@
 import unittest
 
-from evaluate import FIELD_KEYS, evaluate, evaluate_chart, field_text
+from evaluate import FIELD_KEYS, KEY_FIELD_KEYS, evaluate, evaluate_chart, field_text
 
 
 def labeled(image_id, **overrides):
@@ -10,6 +10,19 @@ def labeled(image_id, **overrides):
 
 
 class EvaluatorTests(unittest.TestCase):
+    def test_field_catalog_covers_all_engine_output_fields(self):
+        self.assertEqual(len(FIELD_KEYS), 24)
+        self.assertTrue({
+            "volumeRatio", "auctionAmountWan", "auctionTurnoverRate",
+            "floatMarketCapYi", "limitUpSealSuccessRate", "limitUpCountOneYear",
+            "nextDayOpenChangePercent", "nextDayCloseChangePercent",
+            "tradeDate", "isFirstBoard", "boardHeight",
+        }.issubset(set(FIELD_KEYS)))
+        self.assertEqual(set(KEY_FIELD_KEYS), {
+            "stockCode", "lastPrice", "changePercent", "openPrice",
+            "highPrice", "lowPrice", "previousClose",
+        })
+
     def test_missing_prediction_is_counted_as_failed_image_and_fields(self):
         labels = [labeled("present", stockCode="000001"), labeled("missing", stockCode="600000")]
         predictions = [{
