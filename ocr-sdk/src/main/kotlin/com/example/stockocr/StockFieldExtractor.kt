@@ -165,6 +165,7 @@ internal class StockFieldExtractor {
     }
 
     private fun percentNearLabel(lines: List<OcrLine>, labels: List<String>): String? {
+        val allItems = lines.flatMap { it.items }
         for (line in lines) {
             val text = normalize(line.text)
             // A row can contain several percentages. Only accept the first
@@ -172,14 +173,50 @@ internal class StockFieldExtractor {
             // known field label occurs first. Some OCR engines omit the % glyph;
             // the explicit field label still establishes the unit.
             val label = labels.sortedByDescending { it.length }
-                .firstOrNull(text::contains) ?: continue
-            val remainder = text.substringAfter(label)
-            val match = percentValue.find(remainder) ?: continue
-            val prefix = remainder.substring(0, match.range.first)
-            if (percentageNeighborLabels.any(prefix::contains)) continue
-            return normalizePercent(match.value.replace(" ", "").let {
-                if (it.endsWith("%")) it else "$it%"
-            })
+                .firstOrNull(text::contains)
+            if (label != null) {
+                val remainder = text.substringAfter(label)
+                val match = percentValue.find(remainder)
+                if (match != null) {
+                    val prefix = remainder.substring(0, match.range.first)
+                    if (percentageNeighborLabels.none(prefix::contains)) {
+                        return normalizePercent(match.value.replace(" ", "").let {
+                            if (it.endsWith("%")) it else "$it%"
+                        })
+                    }
+                }
+            }
+        }
+
+        // OCR boxes for a label and its value can be placed on adjacent text
+        // rows when their baselines differ slightly. Recover only a value
+        // immediately to the right and within a bounded vertical distance;
+        // never borrow across another percentage-field label.
+        for (labelItem in allItems) {
+            val label = labels.sortedByDescending { it.length }
+                .firstOrNull { normalize(labelItem.text).contains(it) } ?: continue
+            val maxVerticalGap = maxOf(14f, (labelItem.bottom - labelItem.top) * 0.75f)
+            val candidates = allItems.mapNotNull { item ->
+                if (item.left < labelItem.right ||
+                    abs(item.centerY - labelItem.centerY) > maxVerticalGap
+                ) return@mapNotNull null
+                val match = percentValue.find(normalize(item.text)) ?: return@mapNotNull null
+                Triple(item, match.value, abs(item.centerY - labelItem.centerY))
+            }.sortedWith(compareBy<Triple<TextDetection, String, Float>> { it.third }
+                .thenBy { it.first.left })
+            for ((candidate, value, _) in candidates) {
+                val interveningLabel = allItems.any { item ->
+                    item !== labelItem &&
+                        item.left >= labelItem.right && item.right <= candidate.left &&
+                        abs(item.centerY - labelItem.centerY) <= maxVerticalGap &&
+                        percentageNeighborLabels.any { normalize(item.text).contains(it) }
+                }
+                if (!interveningLabel) {
+                    return normalizePercent(value.replace(" ", "").let {
+                        if (it.endsWith("%")) it else "$it%"
+                    })
+                }
+            }
         }
         return null
     }
