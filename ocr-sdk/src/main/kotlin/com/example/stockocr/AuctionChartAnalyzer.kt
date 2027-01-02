@@ -89,12 +89,18 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
         val bucket = ceil(width.toDouble() / maximumSamples).toInt().coerceAtLeast(1)
         val samples = columns.chunked(bucket).mapIndexed { index, group ->
             val ys = group.mapNotNull { it.lineY }
-            val bar = group.maxByOrNull { it.height }
+            val barHeight = group.maxOfOrNull { it.height } ?: 0f
+            val strongestColors = group.asSequence()
+                .filter { it.height == barHeight && it.color != AuctionBarColor.NONE }
+                .map { it.color }
+                .distinct()
+                .toList()
+            val barColor = strongestColors.singleOrNull() ?: AuctionBarColor.NONE
             AuctionChartSample(
                 x = ((index * bucket + group.size / 2f) / width).coerceIn(0f, 1f),
                 lineY = if (ys.isEmpty()) null else ys.average().toFloat(),
-                barHeight = bar?.height ?: 0f,
-                barColor = bar?.color ?: AuctionBarColor.NONE
+                barHeight = barHeight,
+                barColor = barColor
             )
         }
         val lineCoverage = lineCount.toFloat() / width
