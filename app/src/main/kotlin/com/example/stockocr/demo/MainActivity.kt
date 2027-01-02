@@ -95,9 +95,16 @@ class MainActivity : ComponentActivity() {
                 setOnClickListener { showJson() }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         })
-        content.addView(Button(this).apply {
-            text = "分享 JSON"
-            setOnClickListener { shareJson() }
+        content.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(Button(this@MainActivity).apply {
+                text = "分享 TSV"
+                setOnClickListener { shareTsv() }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Button(this@MainActivity).apply {
+                text = "分享 JSON"
+                setOnClickListener { shareJson() }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         })
         content.addView(Button(this).apply {
             text = "历史识别记录"
@@ -467,9 +474,21 @@ class MainActivity : ComponentActivity() {
             .show()
     }
 
+    private fun shareTsv() {
+        val tsv = tsvResult ?: run {
+            output.text = "尚无 TSV 结果，请先运行识别或打开一条历史记录。"
+            return
+        }
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/tab-separated-values"
+            putExtra(Intent.EXTRA_TEXT, tsv)
+        }
+        startActivity(Intent.createChooser(shareIntent, "分享 OCR TSV"))
+    }
+
     private fun shareJson() {
         val json = jsonResult ?: run {
-            output.text = "尚无 JSON 结果，请先运行识别。"
+            output.text = "尚无 JSON 结果，请先运行识别或打开一条历史记录。"
             return
         }
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
