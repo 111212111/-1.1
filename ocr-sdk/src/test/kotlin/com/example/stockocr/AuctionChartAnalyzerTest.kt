@@ -63,7 +63,8 @@ class AuctionChartAnalyzerTest {
             pixels[y * w + 10] = 0xff20dd20.toInt()
             pixels[y * w + 11] = 0xff20dd20.toInt()
         }
-        val trace = analyzer.analyzePixels(pixels, w, h, region)
+        // Ten output samples create four-column buckets, placing both colors together.
+        val trace = AuctionChartAnalyzer(10).analyzePixels(pixels, w, h, region)
         val mixedBucket = trace.samples.first { it.x in 0.15f..0.35f }
         assertTrue(mixedBucket.barHeight > 0.4f)
         assertEquals(AuctionBarColor.NONE, mixedBucket.barColor)
