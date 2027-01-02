@@ -80,6 +80,8 @@ internal object StockOcrJson {
         .put("turnover", value.turnover ?: JSONObject.NULL)
         .put("bidPrices", JSONArray(value.bidPrices))
         .put("askPrices", JSONArray(value.askPrices))
+        .put("bidVolumesHands", JSONArray(value.bidVolumesHands))
+        .put("askVolumesHands", JSONArray(value.askVolumesHands))
         .put("auctionTime", value.auctionTime ?: JSONObject.NULL)
         .put("volumeRatio", value.volumeRatio ?: JSONObject.NULL)
         .put("auctionAmountWan", value.auctionAmountWan ?: JSONObject.NULL)
