@@ -56,6 +56,13 @@ def finite_number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def format_accuracy(correct: int, total: int) -> str:
+    """Format an exact-match metric without dividing by an empty annotation set."""
+    if total <= 0:
+        return "N/A (0 annotated)"
+    return f"{correct}/{total} ({correct / total:.2%})"
+
+
 def nearest_chart_sample(samples: list[dict], x: float) -> dict | None:
     valid = [sample for sample in samples if finite_number(sample.get("x")) is not None]
     if not valid:
@@ -242,23 +249,20 @@ def main() -> None:
 
     print(f"Images exact match: {metrics['exact_images']}/{metrics['image_count']} "
           f"({metrics['exact_images'] / metrics['image_count']:.2%})")
-    print(f"Fields exact match: {metrics['correct_fields']}/{metrics['field_count']} "
-          f"({metrics['correct_fields'] / metrics['field_count']:.2%})")
+    print(f"Fields exact match: {format_accuracy(metrics['correct_fields'], metrics['field_count'])}")
     if metrics["reference_characters"]:
         cer = metrics["edits"] / metrics["reference_characters"]
         print(f"Character error rate: {metrics['edits']}/{metrics['reference_characters']} ({cer:.2%})")
     else:
         print(f"Character error rate: N/A (0 reference characters; {metrics['edits']} edit operations)")
-    if metrics["key_field_count"]:
-        print(f"Key-field exact match: {metrics['key_field_correct']}/{metrics['key_field_count']} "
-              f"({metrics['key_field_correct'] / metrics['key_field_count']:.2%})")
+    print(f"Key-field exact match: {format_accuracy(metrics['key_field_correct'], metrics['key_field_count'])}")
     print(f"Missing fields: {metrics['missing_fields']}; wrong fields: {metrics['wrong_fields']}")
     print(f"Low-confidence images (<{metrics['low_confidence_threshold']:.0%}): "
           f"{metrics['low_confidence_images']}/{metrics['image_count']}")
     print("Per-field exact match:")
     for key in FIELD_KEYS:
-        count, correct = metrics["per_field"][key]
-        print(f"  {key}: {correct}/{count} ({correct / count:.2%})")
+        count, correct = metrics["per_field"].get(key, (0, 0))
+        print(f"  {key}: {format_accuracy(correct, count)}")
     print("Confidence calibration (bin: images, all-fields exact match):")
     for index, (count, exact) in enumerate(metrics["confidence_bins"]):
         if count:
