@@ -36,6 +36,7 @@ class StockOcrEngine private constructor(
     private val regions = StockRegionLocator()
     private val extractor = StockFieldExtractor()
     private val chartAnalyzer = AuctionChartAnalyzer()
+    private val imageQualityAnalyzer = StockImageQualityAnalyzer()
     private val closed = AtomicBoolean(false)
 
     @Synchronized
@@ -78,6 +79,7 @@ class StockOcrEngine private constructor(
         val started = System.nanoTime()
         require(!image.bitmap.isRecycled) { "Bitmap ${image.id} is recycled" }
 
+        val qualityWarnings = imageQualityAnalyzer.inspect(image.bitmap)
         val primaryResult = runOfficial(primaryOcr, image.bitmap)
         var detections = primaryResult.toStockDetections(image.bitmap.width, image.bitmap.height)
         var (fields, warnings) = extractor.extract(detections, image.bitmap.width, image.bitmap.height)
@@ -112,7 +114,7 @@ class StockOcrEngine private constructor(
         val chartTrace = chartAnalyzer.analyze(image.bitmap, config.auctionChartRegion)
         // Surface chart-quality warnings at the same level as OCR warnings so
         // batch summaries and history warning counts do not silently omit them.
-        warnings = (warnings + chartTrace.warnings).distinct()
+        warnings = (warnings + qualityWarnings + chartTrace.warnings).distinct()
         return StockOcrResult(
             id = image.id,
             sourceApp = image.sourceAppHint.takeIf { it != StockApp.AUTO }
