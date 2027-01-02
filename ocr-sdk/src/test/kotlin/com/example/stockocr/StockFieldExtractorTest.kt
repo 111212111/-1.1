@@ -39,9 +39,9 @@ class StockFieldExtractorTest {
     }
 
     @Test
-    fun rejectsNonAshareSixDigitPrefixes() {
+    fun rejectsUnsupportedSixDigitPrefixes() {
         val (fields, warnings) = extractor.extract(
-            listOf(detection("800000", 20, 20)), 500, 300
+            listOf(detection("500000", 20, 20)), 500, 300
         )
         assertEquals(null, fields.stockCode)
         assertEquals(true, warnings.contains("未识别到有效的 6 位 A 股代码"))
