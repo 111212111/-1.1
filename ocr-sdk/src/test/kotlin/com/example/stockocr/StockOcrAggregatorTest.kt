@@ -2,6 +2,7 @@ package com.example.stockocr
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StockOcrAggregatorTest {
@@ -27,13 +28,52 @@ class StockOcrAggregatorTest {
         assertEquals(listOf("未识别到有效的 6 位 A 股代码", "未识别到涨跌幅"), partial.warnings)
     }
 
+    @Test
+    fun mixedPhaseBatchDoesNotWarnForPhasesAbsentFromThatStock() {
+        val morningStock = listOf(
+            result("morning-a-1", StockFields(stockCode = "000001", stockName = "平安银行"), phase = StockImagePhase.MORNING),
+            result("morning-a-2", StockFields(stockCode = "000001", stockName = "平安银行"), phase = StockImagePhase.MORNING)
+        )
+        val closingStock = listOf(
+            result("close-b-1", StockFields(stockCode = "000002", stockName = "万科A"), phase = StockImagePhase.CLOSE),
+            result("close-b-2", StockFields(stockCode = "000002", stockName = "万科A"), phase = StockImagePhase.CLOSE)
+        )
+
+        val records = StockOcrAggregator.aggregate(morningStock + closingStock)
+        val morning = records.single { it.stockCode == "000001" }
+        val closing = records.single { it.stockCode == "000002" }
+
+        assertTrue(morning.warnings.none { it.startsWith("收盘同花顺截图数量") })
+        assertTrue(closing.warnings.none { it.startsWith("早盘东方财富截图数量") })
+    }
+
+    @Test
+    fun incompletePhaseStillWarnsWhenThatStockHasSomeImagesInThePhase() {
+        val partialMorningStock = result(
+            "morning-a",
+            StockFields(stockCode = "000001", stockName = "平安银行"),
+            phase = StockImagePhase.MORNING
+        )
+        val completeClosingStock = listOf(
+            result("close-b-1", StockFields(stockCode = "000002", stockName = "万科A"), phase = StockImagePhase.CLOSE),
+            result("close-b-2", StockFields(stockCode = "000002", stockName = "万科A"), phase = StockImagePhase.CLOSE)
+        )
+
+        val records = StockOcrAggregator.aggregate(listOf(partialMorningStock) + completeClosingStock)
+        val morning = records.single { it.stockCode == "000001" }
+
+        assertTrue(morning.warnings.any { it == "早盘东方财富截图数量为 1 张，预期 2 张" })
+        assertTrue(morning.warnings.none { it.startsWith("收盘同花顺截图数量") })
+    }
+
     private fun result(
         id: String,
         fields: StockFields,
-        warnings: List<String> = emptyList()
+        warnings: List<String> = emptyList(),
+        phase: StockImagePhase = StockImagePhase.MORNING
     ) = StockOcrResult(
         id = id,
-        sourceApp = StockApp.EAST_MONEY,
+        sourceApp = if (phase == StockImagePhase.MORNING) StockApp.EAST_MONEY else StockApp.TONG_HUASHUN,
         imageWidth = 1080,
         imageHeight = 2400,
         fields = fields,
@@ -43,6 +83,6 @@ class StockOcrAggregatorTest {
         confidence = if (fields.stockCode != null) 0.95f else 0.8f,
         usedFallbackModel = false,
         elapsedMs = 10,
-        phase = StockImagePhase.MORNING
+        phase = phase
     )
 }
