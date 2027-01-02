@@ -30,8 +30,8 @@ internal class StockOcrConfidence {
 
             // Header identity is useful evidence; generic navigation text is not.
             if (item.centerY <= imageHeight * 0.12f &&
-                (Regex("(?<!\\d)[034689]\\d{5}(?!\\d)").containsMatchIn(text) ||
-                    Regex("[\\p{IsHan}]{2,6}").containsMatchIn(text))
+                ((fields.stockCode != null && text.contains(fields.stockCode)) ||
+                    (fields.stockName != null && text.contains(fields.stockName)))
             ) {
                 evidence += index
             }
