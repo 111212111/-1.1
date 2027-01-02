@@ -43,7 +43,7 @@ internal class StockFieldExtractor {
 
         // Mainland A-share numeric prefixes are 0, 3, or 6. Search the
         // joined header line as well as individual boxes to recover split codes.
-        val codePattern = Regex("(?<!\\d)([036]\\d{5})(?!\\d)")
+        val codePattern = Regex("(?<!\\d)([034689]\\d{5})(?!\\d)")
         val code = codePattern.find(headerText)?.groupValues?.get(1)
             ?: detections.asSequence()
                 .filter { it.centerY < height * 0.35f }
@@ -344,7 +344,6 @@ internal class StockFieldExtractor {
     companion object {
         private val number = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?")
         private val quantity = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?(?:亿手|万手|亿元|万元|亿|万|手|股|元)?")
-        private val percent = Regex("[-+]?\\d+(?:\\.\\d+)?%")
         private val percentValue = Regex("[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?\\s*%?")
         private val percentageNeighborLabels = listOf(
             "涨跌幅", "涨幅", "涨跌", "换手率", "振幅", "量比",
