@@ -61,6 +61,18 @@ internal object StockOcrAggregator {
             if (hasClosePhase && close.size != 2) warnings += "收盘同花顺截图数量为 ${close.size} 张，预期 2 张"
             val auctionValues = distinctValues(morning.map { it.fields.changePercent })
             val closeValues = distinctValues(close.map { it.fields.changePercent })
+            val auctionChange = preferredValue(morning)
+            val closeChange = preferredValue(close)
+
+            // Per-image warnings must not contradict the merged stock row.
+            // Keep original warnings in each StockOcrResult for image-level review,
+            // but suppress missing-field warnings once another image resolved them.
+            if (images.any { !it.fields.stockCode.isNullOrBlank() }) {
+                warnings.removeAll { it == "未识别到有效的 6 位 A 股代码" }
+            }
+            if (images.any { !it.fields.changePercent.isNullOrBlank() }) {
+                warnings.removeAll { it == "未识别到涨跌幅" }
+            }
             if (auctionValues.size > 1) warnings += "早盘竞价涨幅存在冲突，需复核：${auctionValues.joinToString("/")}"
             if (closeValues.size > 1) warnings += "收盘涨幅存在冲突，需复核：${closeValues.joinToString("/")}"
             StockOcrStockRecord(
@@ -78,8 +90,8 @@ internal object StockOcrAggregator {
                     nextDayOpenChangePercent = closeFields?.nextDayOpenChangePercent ?: best.nextDayOpenChangePercent,
                     nextDayCloseChangePercent = closeFields?.nextDayCloseChangePercent ?: best.nextDayCloseChangePercent
                 ),
-                auctionChangePercent = preferredValue(morning),
-                closeChangePercent = preferredValue(close),
+                auctionChangePercent = auctionChange,
+                closeChangePercent = closeChange,
                 morningImageIds = morning.map { it.id },
                 closeImageIds = close.map { it.id },
                 warnings = warnings.distinct()
