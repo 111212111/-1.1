@@ -67,6 +67,54 @@ class StockOcrAggregatorTest {
     }
 
     @Test
+    fun phaseSpecificFieldsNeverBorrowValuesFromTheOtherPhase() {
+        val closingOnly = result(
+            id = "close-only",
+            fields = StockFields(
+                stockCode = "000001",
+                stockName = "平安银行",
+                volumeRatio = "9.9",
+                auctionAmountWan = "888",
+                auctionTurnoverRate = "8.8%",
+                floatMarketCapYi = "999",
+                bidPrices = listOf("99.99"),
+                askPrices = listOf("99.98"),
+                bidVolumesHands = listOf("9999"),
+                askVolumesHands = listOf("8888"),
+                limitUpSealSuccessRate = "70%",
+                limitUpCountOneYear = "12"
+            ),
+            phase = StockImagePhase.CLOSE
+        )
+        val morningOnly = result(
+            id = "morning-only",
+            fields = StockFields(
+                stockCode = "000002",
+                stockName = "万科A",
+                volumeRatio = "1.2",
+                auctionAmountWan = "120",
+                auctionTurnoverRate = "1.5%",
+                floatMarketCapYi = "80"
+            ),
+            phase = StockImagePhase.MORNING
+        )
+
+        val closingRecord = StockOcrAggregator.aggregate(listOf(closingOnly)).single()
+        assertEquals(null, closingRecord.fields.volumeRatio)
+        assertEquals(null, closingRecord.fields.auctionAmountWan)
+        assertEquals(null, closingRecord.fields.auctionTurnoverRate)
+        assertEquals(null, closingRecord.fields.floatMarketCapYi)
+        assertTrue(closingRecord.fields.bidPrices.isEmpty())
+        assertEquals("70%", closingRecord.fields.limitUpSealSuccessRate)
+        assertEquals("12", closingRecord.fields.limitUpCountOneYear)
+
+        val morningRecord = StockOcrAggregator.aggregate(listOf(morningOnly)).single()
+        assertEquals("1.2", morningRecord.fields.volumeRatio)
+        assertEquals(null, morningRecord.fields.limitUpSealSuccessRate)
+        assertEquals(null, morningRecord.fields.limitUpCountOneYear)
+    }
+
+    @Test
     fun missingMorningOrderBookDoesNotFallBackToClosingScreenshot() {
         val morning = result(
             id = "morning",
