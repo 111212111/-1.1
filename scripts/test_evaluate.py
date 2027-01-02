@@ -147,6 +147,17 @@ class EvaluatorTests(unittest.TestCase):
         metrics = evaluate([labeled("one")], [labeled("one"), labeled("extra")])
         self.assertEqual(metrics["extra_ids"], ["extra"])
 
+    def test_unknown_annotation_field_is_rejected_instead_of_ignored(self):
+        labels = [{"id": "one", "fields": {"stockCode": "000001", "stockCod": "000001"}}]
+        with self.assertRaisesRegex(ValueError, "Unknown annotated field"):
+            evaluate(labels, [])
+
+    def test_chart_annotations_outside_normalized_range_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "in \\[0, 1\\]"):
+            evaluate_chart({"linePoints": [{"x": 1.1, "y": 0.5}]}, None)
+        with self.assertRaisesRegex(ValueError, "in \\[0, 1\\]"):
+            evaluate_chart({"bars": [{"x": 0.5, "height": -0.1, "color": "RED"}]}, None)
+
     def test_invalid_chart_annotation_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "finite normalized"):
             evaluate_chart({"linePoints": [{"x": float("nan"), "y": 0.5}]}, None)

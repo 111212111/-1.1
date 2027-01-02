@@ -89,8 +89,8 @@ def evaluate_chart(expected: dict | None, predicted: dict | None) -> dict:
     for point in expected.get("linePoints", []):
         x = finite_number(point.get("x"))
         target_y = finite_number(point.get("y"))
-        if x is None or target_y is None:
-            raise ValueError("Chart line annotations require finite normalized x and y")
+        if x is None or target_y is None or not 0.0 <= x <= 1.0 or not 0.0 <= target_y <= 1.0:
+            raise ValueError("Chart line annotations require finite normalized x and y in [0, 1]")
         sample = nearest_chart_sample(samples, x)
         actual_y = finite_number(sample.get("lineY")) if sample else None
         if actual_y is None:
@@ -108,8 +108,13 @@ def evaluate_chart(expected: dict | None, predicted: dict | None) -> dict:
         x = finite_number(bar.get("x"))
         target_height = finite_number(bar.get("height"))
         target_color = str(bar.get("color", "NONE")).upper()
-        if x is None or target_height is None or target_color not in {"RED", "GREEN", "NONE"}:
-            raise ValueError("Chart bar annotations require finite x/height and RED, GREEN, or NONE color")
+        if (x is None or target_height is None or not 0.0 <= x <= 1.0
+                or not 0.0 <= target_height <= 1.0
+                or target_color not in {"RED", "GREEN", "NONE"}):
+            raise ValueError(
+                "Chart bar annotations require normalized x/height in [0, 1] "
+                "and RED, GREEN, or NONE color"
+            )
         sample = nearest_chart_sample(samples, x)
         if sample is None:
             bar_errors.append(1.0)
@@ -159,6 +164,14 @@ def evaluate(labels: list[dict], predictions: list[dict]) -> dict:
     for expected in labels:
         actual = predicted_by_id.get(expected["id"])
         expected_fields = expected.get("fields", {})
+        if not isinstance(expected_fields, dict):
+            raise ValueError(f"Human label fields must be an object: {expected['id']}")
+        unknown_fields = set(expected_fields) - set(FIELD_KEYS)
+        if unknown_fields:
+            raise ValueError(
+                f"Unknown annotated field(s) for {expected['id']}: "
+                + ", ".join(sorted(unknown_fields))
+            )
         actual_fields = actual.get("fields", {}) if actual else {}
         image_exact = actual is not None
         for key in FIELD_KEYS:
