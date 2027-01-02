@@ -58,7 +58,12 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
                         }
                     }
                 }
-                when (barColor(color)) {
+                val supportedBarColor = barColor(color).takeIf {
+                    it != AuctionBarColor.NONE && hasHorizontalBarSupport(
+                        pixels, width, height, x, y, it
+                    )
+                } ?: AuctionBarColor.NONE
+                when (supportedBarColor) {
                     AuctionBarColor.RED -> { redRun++; greenRun = 0 }
                     AuctionBarColor.GREEN -> { greenRun++; redRun = 0 }
                     AuctionBarColor.NONE -> {
@@ -111,6 +116,20 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
             val bottom = min(height - 1, y + 2)
             for (neighborY in top..bottom) {
                 if (lineRank(pixels[neighborY * width + neighborX], background) > 0) return true
+            }
+        }
+        return false
+    }
+
+    private fun hasHorizontalBarSupport(
+        pixels: IntArray, width: Int, height: Int, x: Int, y: Int, expected: AuctionBarColor
+    ): Boolean {
+        for (neighborX in intArrayOf(x - 1, x + 1)) {
+            if (neighborX !in 0 until width) continue
+            val top = max(0, y - 2)
+            val bottom = min(height - 1, y + 2)
+            for (neighborY in top..bottom) {
+                if (barColor(pixels[neighborY * width + neighborX]) == expected) return true
             }
         }
         return false
