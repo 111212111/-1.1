@@ -149,3 +149,18 @@ This remains a **cloud build and unit-test verification only**. No target-phone 
 - This reduces peak screenshot-bitmap memory from potentially dozens of retained images to one active screenshot at a time. Model memory and accumulated OCR result data remain resident.
 - **Verification pending:** this source change has not yet been covered by a new GitHub Actions run. The most recent successful workflow predates this change. It must pass Android compilation/tests before being treated as verified.
 - This is a memory-lifecycle improvement only; it does not establish target-phone runtime, memory peak, latency, or OCR accuracy.
+
+
+## Verification update — sequential screenshot decoding — 2027-01-02
+
+The previously pending verification for commit `f9020b7d49165fd93cff0d4e135dcea5a8f4230c` has now completed successfully.
+
+- GitHub Actions run [53239655263](https://github.com/111212111/-1.1/actions/runs/53239655263): **success**.
+- Python OCR evaluation regression suite: passed.
+- Android SDK setup and PP-OCRv6 Tiny/Small model asset retrieval: passed.
+- `:ocr-sdk:testDebugUnitTest`: passed.
+- `:ocr-sdk:assembleRelease` and `:app:assembleDebug`: passed.
+- APK/AAR build artifact: [download from Actions](https://github.com/111212111/-1.1/actions/runs/53239655263/artifacts/18442565646).
+- Test report artifact: [download from Actions](https://github.com/111212111/-1.1/actions/runs/53239655263/artifacts/18441896962).
+
+This verifies compilation and automated tests for sequential Bitmap decoding and release of each screenshot after recognition. It does not measure peak memory on the target phone, nor verify target-device installation, offline runtime, or real screenshot accuracy.
