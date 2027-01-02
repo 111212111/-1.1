@@ -78,3 +78,11 @@ This remains a **cloud build and unit-test verification only**. No target-phone 
 - Python evaluator suite: **11 tests passed**. The new regression test confirms that fields omitted from a human annotation are excluded from accuracy denominators, while explicitly annotated `null` values remain scored as empty.
 - Android unit-test task completed successfully; AAR and Demo APK build tasks completed successfully; build and test-report artifacts were uploaded.
 - This run does not establish genuine screenshot accuracy. Human-annotated Tonghuashun/East Money data and target-phone runtime validation remain outstanding.
+
+## Date validation and auction-curve continuity — 2027-01-02
+
+- Strict calendar validation was added for OCR dates. Impossible dates are left null and reported as warnings rather than being normalized into another date.
+- The date-validation commit `52ae15a10b4fc0aecb926c15e8183259ec944358` passed GitHub Actions run [53218484380](https://github.com/111212111/-1.1/actions/runs/53218484380). Python evaluator, Android test task, AAR release build, and demo APK build completed successfully.
+- Auction curve tracking now limits vertical movement between adjacent columns. A disconnected colored UI element across a curve gap is left as a missing sample rather than being followed as part of the curve.
+- Added a synthetic regression test for this disconnected-object case. The curve-continuity source commit is `343da295724964c49da0a65637117e4b572406c5`; its run was superseded by the subsequent test commit before completion. The test commit is `f5d65c39d5da712bc471ad1117b077245b306048`.
+- The curve-continuity change is not yet marked verified until a complete workflow run for the latest test commit succeeds. Synthetic pixel tests do not replace calibration against human-annotated genuine screenshots.
