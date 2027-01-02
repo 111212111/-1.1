@@ -112,3 +112,17 @@ This remains a **cloud build and unit-test verification only**. No target-phone 
 - Final test-fix commit: `42e5504acad2d37d7a74672412bc8d6b1050f4ff`.
 - GitHub Actions run: [53229029428](https://github.com/111212111/-1.1/actions/runs/53229029428) — **success**. Python evaluator, Android unit-test task, model-asset fetch/cache, AAR/Demo APK build, and artifact uploads all completed successfully.
 - This is synthetic chart-pixel regression coverage only. It does not establish real screenshot chart accuracy or the 99%+ OCR acceptance target.
+
+## Latest auction-chart integration and history-detail verification — 2027-01-02
+
+- Source branch: `feat/android-stock-ocr`
+- Final source commit: `3935904af05fb21475265b3deab8636f027a24c4`
+- GitHub Actions run: [53238552463](https://github.com/111212111/-1.1/actions/runs/53238552463) — **success**.
+- Python evaluator regression suite: **11 tests passed**.
+- Android `:ocr-sdk:testDebugUnitTest`: completed successfully.
+- Offline PP-OCRv6 model assets fetched; `:ocr-sdk:assembleRelease` and `:app:assembleDebug` both completed successfully.
+- Build artifacts uploaded: `stock-ocr-android-build` and `stock-ocr-test-reports`.
+- Auction chart analysis is invoked by the stock OCR engine for each image. Its trace is serialized into JSON; chart warnings are now also merged into image-level warnings so batch/history warning counts include chart-quality failures.
+- Historical per-image details now show up to 16 evenly distributed normalized curve samples, including x/y coordinates, bar height, and bar color, in addition to chart coverage and warnings.
+- This run verifies compilation and synthetic/unit-test behavior only. It does not verify genuine Tonghuashun/East Money screenshots, phone installation/runtime, offline behavior on the target phone, or the 99%+ real-screenshot acceptance threshold.
+- Artifact sizes reported by GitHub: Android build bundle 133,357,674 bytes; test-report bundle 13,295 bytes. These are ZIP artifact sizes, not installed APK sizes.
