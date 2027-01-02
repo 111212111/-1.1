@@ -63,6 +63,8 @@ internal class StockFieldExtractor {
         val turnover = quantityNearLabel(lines, listOf("成交额", "金额"), shareUnits = false)
         val bid = sidePrices(lines, listOf("买一", "买1", "买2", "买二", "买3", "买三", "买4", "买四", "买5", "买五"))
         val ask = sidePrices(lines, listOf("卖一", "卖1", "卖2", "卖二", "卖3", "卖三", "卖4", "卖四", "卖5", "卖五"))
+        val bidVolumes = sideVolumesHands(lines, listOf("买一", "买1", "买2", "买二", "买3", "买三", "买4", "买四", "买5", "买五"))
+        val askVolumes = sideVolumesHands(lines, listOf("卖一", "卖1", "卖2", "卖二", "卖3", "卖三", "卖4", "卖四", "卖5", "卖五"))
         val auctionTime = Regex("(?:09:2[0-9]|09:30)(?::[0-5]\\d)?")
             .find(allText)?.value
         val volumeRatio = valueNearLabel(lines, listOf("量比"))
@@ -114,7 +116,9 @@ internal class StockFieldExtractor {
             nextDayCloseChangePercent = nextClose,
             tradeDate = tradeDate,
             isFirstBoard = isFirstBoard,
-            boardHeight = boardHeight
+            boardHeight = boardHeight,
+            bidVolumesHands = bidVolumes,
+            askVolumesHands = askVolumes
         ) to warnings
     }
 
@@ -219,6 +223,36 @@ internal class StockFieldExtractor {
             value?.let(::normalizeNumber)
         }
             .take(5)
+
+    /**
+     * Extract order-book sizes in hands. The first numeric token after a side
+     * label is the quoted price; the next token is the displayed hand count.
+     * Explicit 手 units are preferred. Missing sizes remain absent, never guessed.
+     */
+    private fun sideVolumesHands(lines: List<OcrLine>, labels: List<String>): List<String> =
+        lines.mapNotNull { line ->
+            val text = normalize(line.text)
+            val label = labels.sortedByDescending { it.length }
+                .firstOrNull(text::contains) ?: return@mapNotNull null
+            val labelItem = line.items.firstOrNull { normalize(it.text).contains(label) }
+            val tokens = if (labelItem != null) {
+                val inline = normalize(labelItem.text).substringAfter(label)
+                val inlineTokens = quantity.findAll(inline).map { it.value }.toList()
+                if (inlineTokens.size >= 2) inlineTokens else {
+                    val following = line.items.asSequence()
+                        .filter { it.left >= labelItem.right }
+                        .sortedBy { it.left }
+                        .mapNotNull { item -> quantity.find(normalize(item.text))?.value }
+                        .toList()
+                    following
+                }
+            } else {
+                quantity.findAll(text.substringAfter(label)).map { it.value }.toList()
+            }
+            val sizeToken = tokens.getOrNull(1) ?: return@mapNotNull null
+            val numeric = number.find(sizeToken)?.value ?: return@mapNotNull null
+            normalizeNumber(numeric)
+        }.take(5)
 
     private fun quantityTextNearLabel(lines: List<OcrLine>, labels: List<String>): String? {
         for (line in lines) {
