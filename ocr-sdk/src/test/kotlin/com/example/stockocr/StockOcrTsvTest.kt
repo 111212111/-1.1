@@ -256,4 +256,59 @@ class StockOcrTsvTest {
         assertTrue(record.warnings.any { it.contains("收盘同花顺截图数量为 1 张") })
     }
 
+    @Test
+    fun derivesBidAskAmountsRatioAndDifferenceFromFirstLevelOnly() {
+        val fields = StockFields(
+            bidPrices = listOf("10.48", "10.47"),
+            askPrices = listOf("10.52", "10.53"),
+            bidVolumesHands = listOf("751", "900"),
+            askVolumesHands = listOf("30", "50")
+        )
+        val metrics = StockDerivedFields.orderBook(fields)
+        assertEquals("78.704", metrics.bestBidAmountWan)
+        assertEquals("3.156", metrics.bestAskAmountWan)
+        assertEquals("24.93852978", metrics.bidAskRatio)
+        assertEquals("75.548", metrics.bidAskAmountDifferenceWan)
+    }
+
+    @Test
+    fun leavesRatioAndDifferenceEmptyWhenEitherFirstLevelIsMissing() {
+        val metrics = StockDerivedFields.orderBook(
+            StockFields(bidPrices = listOf("10.48"), bidVolumesHands = listOf("751"))
+        )
+        assertEquals("78.704", metrics.bestBidAmountWan)
+        assertEquals(null, metrics.bestAskAmountWan)
+        assertEquals(null, metrics.bidAskRatio)
+        assertEquals(null, metrics.bidAskAmountDifferenceWan)
+    }
+
+    @Test
+    fun mapsDerivedOrderBookValuesIntoTheCorrectTsvColumns() {
+        val result = StockOcrResult(
+            id = "order-book",
+            sourceApp = StockApp.EAST_MONEY,
+            imageWidth = 500,
+            imageHeight = 300,
+            fields = StockFields(
+                stockCode = "600000",
+                stockName = "浦发银行",
+                bidPrices = listOf("10.48"),
+                askPrices = listOf("10.52"),
+                bidVolumesHands = listOf("751"),
+                askVolumesHands = listOf("30")
+            ),
+            detections = emptyList(),
+            auctionChart = null,
+            warnings = emptyList(),
+            confidence = 0.95f,
+            usedFallbackModel = false,
+            elapsedMs = 10
+        )
+        val row = StockOcrTsv.encode(StockOcrBatchResult(listOf(result))).lines()[1].split('\\t')
+        assertEquals("78.704", row[17])
+        assertEquals("3.156", row[18])
+        assertEquals("24.93852978", row[19])
+        assertEquals("75.548", row[22])
+    }
+
 }
