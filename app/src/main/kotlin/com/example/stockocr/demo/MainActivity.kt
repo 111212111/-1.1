@@ -410,6 +410,9 @@ class MainActivity : ComponentActivity() {
         val detections = item.optJSONArray("detections") ?: JSONArray()
         val warnings = item.optJSONArray("warnings") ?: JSONArray()
         val chart = item.optJSONObject("auctionChart")
+        val chartWarnings = chart?.optJSONArray("warnings") ?: JSONArray()
+        val chartWarningSet = (0 until chartWarnings.length()).map { chartWarnings.optString(it) }.toSet()
+        val uniqueWarnings = (0 until warnings.length()).map { warnings.optString(it) }.distinct()
         val body = buildString {
             append("截图：" + item.optString("id") + "\n")
             append("阶段：" + item.optString("phase") + "\n")
@@ -457,13 +460,13 @@ class MainActivity : ComponentActivity() {
                         ))
                     }
                 }
-                val chartWarnings = chart.optJSONArray("warnings") ?: JSONArray()
                 for (index in 0 until chartWarnings.length()) {
                     append("曲线提示：" + chartWarnings.optString(index) + "\n")
                 }
             }
-            append("\n识别警告（" + warnings.length() + "条）：\n")
-            for (index in 0 until warnings.length()) append("• " + warnings.optString(index) + "\n")
+            val nonChartWarnings = uniqueWarnings.filterNot { it in chartWarningSet }
+            append("\n识别警告（" + nonChartWarnings.size + "条）：\n")
+            nonChartWarnings.forEach { append("• " + it + "\n") }
         }
         showScrollableDialog("单张截图识别详情", body)
     }
