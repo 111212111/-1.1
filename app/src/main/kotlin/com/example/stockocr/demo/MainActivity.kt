@@ -184,11 +184,11 @@ class MainActivity : ComponentActivity() {
                 val batch = activeEngine.recognize(inputs)
                 val json = batch.toJson()
                 val tsv = batch.toTsv()
+                saveHistory(json, tsv, inputs.size, profile.name)
                 runOnUiThread {
                     jsonResult = json
                     tsvResult = tsv
                     showingTsv = true
-                    saveHistory(json, tsv, inputs.size, profile.name)
                     output.text = tsv
                     progress.visibility = ProgressBar.GONE
                 }
@@ -216,7 +216,24 @@ class MainActivity : ComponentActivity() {
         showingTsv = false
     }
 
-    private fun historyStore() = getSharedPreferences("stock_ocr_history", MODE_PRIVATE)
+    private val historyDatabase by lazy { OcrHistoryDatabase(this) }
+
+    private fun historyRecords(): JSONArray {
+        val preferences = getSharedPreferences("stock_ocr_history", MODE_PRIVATE)
+        if (!preferences.getBoolean("sqlite_migrated", false)) {
+            val legacy = runCatching { JSONArray(preferences.getString("records", "[]")) }
+                .getOrElse { JSONArray() }
+            // Legacy SharedPreferences stored newest first; insert oldest first
+            // so SQLite retains the same ordering after assigning row IDs.
+            for (index in legacy.length() - 1 downTo 0) {
+                val item = legacy.optJSONObject(index) ?: continue
+                runCatching { historyDatabase.save(item) }
+            }
+            preferences.edit().putBoolean("sqlite_migrated", true).apply()
+            preferences.edit().remove("records").apply()
+        }
+        return historyDatabase.readAll()
+    }
 
     private fun summarize(json: String): JSONObject {
         val root = JSONObject(json)
@@ -276,11 +293,11 @@ class MainActivity : ComponentActivity() {
             put(record)
             for (index in 0 until minOf(records.length(), 99)) put(records.getJSONObject(index))
         }
-        store.edit().putString("records", updated.toString()).apply()
+        historyDatabase.save(record)
     }
 
     private fun showHistory() {
-        val records = runCatching { JSONArray(historyStore().getString("records", "[]")) }.getOrElse { JSONArray() }
+        val records = runCatching { historyRecords() }.getOrElse { JSONArray() }
         if (records.length() == 0) {
             output.text = "暂无历史识别记录。完成一次识别后会自动保存。"
             return
@@ -299,7 +316,7 @@ class MainActivity : ComponentActivity() {
             .setItems(items) { _, which -> showHistoryRecord(records.getJSONObject(which)) }
             .setNegativeButton("关闭", null)
             .setNeutralButton("清空记录") { _, _ ->
-                historyStore().edit().remove("records").apply()
+                historyDatabase.clear()
                 output.text = "历史记录已清空。"
             }
             .show()
