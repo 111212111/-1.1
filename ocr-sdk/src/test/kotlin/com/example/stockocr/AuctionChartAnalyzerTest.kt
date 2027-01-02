@@ -53,6 +53,22 @@ class AuctionChartAnalyzerTest {
         assertTrue(green.barHeight > red.barHeight)
     }
 
+    @Test fun marksEqualHeightMixedColorBarsAsAmbiguousWithinSampleBucket() {
+        val w = 40; val h = 30
+        val pixels = IntArray(w * h) { 0xff202020.toInt() }
+        // Analyzer(64) keeps these neighboring columns in one output bucket.
+        for (y in 8 until 24) {
+            pixels[y * w + 8] = 0xffff2020.toInt()
+            pixels[y * w + 9] = 0xffff2020.toInt()
+            pixels[y * w + 10] = 0xff20dd20.toInt()
+            pixels[y * w + 11] = 0xff20dd20.toInt()
+        }
+        val trace = analyzer.analyzePixels(pixels, w, h, region)
+        val mixedBucket = trace.samples.first { it.x in 0.15f..0.35f }
+        assertTrue(mixedBucket.barHeight > 0.4f)
+        assertEquals(AuctionBarColor.NONE, mixedBucket.barColor)
+    }
+
     @Test fun ignoresShortIsolatedRedGreenUiMarks() {
         val w = 40; val h = 30
         val pixels = IntArray(w * h) { 0xff202020.toInt() }
