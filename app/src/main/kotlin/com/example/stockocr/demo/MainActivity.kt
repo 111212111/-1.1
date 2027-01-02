@@ -275,8 +275,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun saveHistory(json: String, tsv: String, imageCount: Int, modelProfile: String) {
-        val store = historyStore()
-        val records = runCatching { JSONArray(store.getString("records", "[]")) }.getOrElse { JSONArray() }
         val summary = summarize(json)
         val record = JSONObject()
             .put("time", System.currentTimeMillis())
@@ -289,10 +287,6 @@ class MainActivity : ComponentActivity() {
             .put("warningCount", summary.optInt("warningCount"))
             .put("averageConfidence", summary.optDouble("averageConfidence"))
             .put("elapsedMs", summary.optLong("elapsedMs"))
-        val updated = JSONArray().apply {
-            put(record)
-            for (index in 0 until minOf(records.length(), 99)) put(records.getJSONObject(index))
-        }
         historyDatabase.save(record)
     }
 
