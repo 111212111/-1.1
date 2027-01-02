@@ -35,6 +35,7 @@ class StockOcrEngine private constructor(
     @Volatile private var fallbackOcr: PaddleOCR? = null
     private val regions = StockRegionLocator()
     private val extractor = StockFieldExtractor()
+    private val confidenceScorer = StockOcrConfidence()
     private val chartAnalyzer = AuctionChartAnalyzer()
     private val imageQualityAnalyzer = StockImageQualityAnalyzer()
     private val closed = AtomicBoolean(false)
@@ -83,7 +84,7 @@ class StockOcrEngine private constructor(
         val primaryResult = runOfficial(primaryOcr, image.bitmap)
         var detections = primaryResult.toStockDetections(image.bitmap.width, image.bitmap.height)
         var (fields, warnings) = extractor.extract(detections, image.bitmap.width, image.bitmap.height)
-        var confidence = resultConfidence(detections, fields)
+        var confidence = resultConfidence(detections, fields, image.bitmap.width, image.bitmap.height)
         var fallback = false
 
         if (config.modelProfile == OcrModelProfile.TINY_WITH_SMALL_FALLBACK &&
@@ -100,7 +101,7 @@ class StockOcrEngine private constructor(
                 image.bitmap.width,
                 image.bitmap.height
             )
-            val smallConfidence = resultConfidence(smallDetections, smallFields)
+            val smallConfidence = resultConfidence(smallDetections, smallFields, image.bitmap.width, image.bitmap.height)
             if (smallConfidence > confidence) {
                 detections = smallDetections
                 fields = smallFields
@@ -153,22 +154,12 @@ class StockOcrEngine private constructor(
             )
         }
 
-    private fun resultConfidence(detections: List<TextDetection>, fields: StockFields): Float {
-        val textConfidence = if (detections.isEmpty()) 0f else {
-            detections.map { it.confidence }.average().toFloat().coerceIn(0f, 1f)
-        }
-        val populated = listOf(
-            fields.stockCode,
-            fields.lastPrice,
-            fields.changePercent,
-            fields.openPrice,
-            fields.highPrice,
-            fields.lowPrice,
-            fields.previousClose
-        ).count { it != null }
-        val fieldCoverage = populated / 7f
-        return (textConfidence * 0.7f + fieldCoverage * 0.3f).coerceIn(0f, 1f)
-    }
+    private fun resultConfidence(
+        detections: List<TextDetection>,
+        fields: StockFields,
+        imageWidth: Int,
+        imageHeight: Int
+    ): Float = confidenceScorer.score(detections, fields, imageWidth, imageHeight)
 
     private fun detectSourceApp(detections: List<TextDetection>, requested: StockApp): StockApp {
         if (requested != StockApp.AUTO) return requested
