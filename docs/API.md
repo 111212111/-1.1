@@ -64,3 +64,8 @@ Recognition batches are stored locally on the device. The history list summarize
 ### Auction bar bucket color ambiguity
 
 When a downsampled horizontal bucket contains equally high red and green bars, the sample retains the maximum height but reports the color as `NONE`. It does not select one color arbitrarily. A unique highest bar color is retained. This is a conservative ambiguity flag, not a claim that the underlying chart contains no bar.
+
+
+### Legacy history migration safety
+
+The Demo app imports the previous SharedPreferences history into SQLite in one transaction. Imported rows and a SQLite migration marker commit together; if any row is malformed or an insert fails, the transaction rolls back and the legacy preference is retained for retry. The legacy preference is removed only after the SQLite migration transaction succeeds. If the preference cleanup is interrupted after the SQLite commit, the database marker prevents duplicate imports on the next history read.
