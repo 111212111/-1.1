@@ -102,6 +102,10 @@ class StockOcrEngine private constructor(
         }
 
         val tagged = regions.label(detections, image.bitmap.width, image.bitmap.height)
+        val chartTrace = chartAnalyzer.analyze(image.bitmap, config.auctionChartRegion)
+        // Surface chart-quality warnings at the same level as OCR warnings so
+        // batch summaries and history warning counts do not silently omit them.
+        warnings = (warnings + chartTrace.warnings).distinct()
         return StockOcrResult(
             id = image.id,
             sourceApp = image.sourceAppHint.takeIf { it != StockApp.AUTO }
@@ -110,7 +114,7 @@ class StockOcrEngine private constructor(
             imageHeight = image.bitmap.height,
             fields = fields,
             detections = tagged,
-            auctionChart = chartAnalyzer.analyze(image.bitmap, config.auctionChartRegion),
+            auctionChart = chartTrace,
             warnings = warnings,
             confidence = confidence,
             usedFallbackModel = fallback,
