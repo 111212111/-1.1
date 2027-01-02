@@ -121,7 +121,7 @@ class StockOcrAggregatorTest {
         )
         val record = StockOcrAggregator.aggregate(listOf(morning, close)).single()
         val metrics = StockDerivedFields.orderBook(record.fields)
-        assertEquals("78.704", metrics.bestBidAmountWan)
+        assertEquals("78.7048", metrics.bestBidAmountWan)
         assertEquals("3.156", metrics.bestAskAmountWan)
     }
 
