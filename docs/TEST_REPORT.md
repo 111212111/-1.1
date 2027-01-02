@@ -175,3 +175,12 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 - Test commit: `75dcf09d9e586210824b61c34fb36e3ed34e77d2`.
 - GitHub Actions verification is pending for the test commit. Until it passes, this evaluator change is not marked verified.
 - This corrects metric coverage; it does not itself measure OCR accuracy. Genuine annotated screenshots from both supported apps are still required for any real-world accuracy result.
+
+## Full-field evaluator verification — 2027-01-02
+
+- The evaluator coverage change for all 24 fields emitted by the per-image `StockFields` result is included in the current branch history. The field-coverage guard also checks the seven key fields used for key-field accuracy.
+- Latest branch commit: `ef3ca8a4f546223add67ea112f39047fd40c6a6e`.
+- GitHub Actions run: [53258174820](https://github.com/111212111/-1.1/actions/runs/53258174820) — **success**.
+- Verified workflow stages: Python OCR-evaluation tests, Android unit tests, PP-OCRv6 Tiny/Small model asset retrieval, AAR release build, Demo APK build, and artifact uploads.
+- Build artifact: [stock-ocr-android-build](https://github.com/111212111/-1.1/actions/runs/53258174820/artifacts/18449701455). Test reports: [stock-ocr-test-reports](https://github.com/111212111/-1.1/actions/runs/53258174820/artifacts/18449099612).
+- This confirms CI/build integration for the current branch. It does not establish genuine screenshot field accuracy, chart accuracy, target-phone runtime, or the 99%+ acceptance threshold. Human-annotated screenshots from both supported apps and target-device validation remain outstanding.
