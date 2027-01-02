@@ -89,6 +89,22 @@ class EvaluatorTests(unittest.TestCase):
         self.assertEqual(chart["bar_color_correct"], 2)
         self.assertAlmostEqual(chart["bar_height_mae"], 0.01, places=5)
 
+    def test_chart_metrics_do_not_match_samples_across_missing_spans(self):
+        labels = [dict(labeled("gap"), auctionChart={
+            "linePoints": [{"x": 0.5, "y": 0.5}],
+            "bars": [{"x": 0.5, "color": "RED", "height": 0.4}],
+        })]
+        predictions = [dict(labeled("gap"), auctionChart={"samples": [
+            {"x": 0.1, "lineY": 0.2, "barColor": "RED", "barHeight": 0.2},
+            {"x": 0.9, "lineY": 0.8, "barColor": "GREEN", "barHeight": 0.8},
+        ]})]
+        chart = evaluate(labels, predictions)["chart"]
+        self.assertEqual(chart["line_missing"], 1)
+        self.assertEqual(chart["line_mae"], 1.0)
+        self.assertEqual(chart["bar_missing"], 1)
+        self.assertEqual(chart["bar_color_accuracy"], 0.0)
+        self.assertEqual(chart["bar_height_mae"], 1.0)
+
     def test_missing_chart_counts_as_missing_curve_and_bars(self):
         labels = [dict(labeled("chart"), auctionChart={
             "linePoints": [{"x": 0.5, "y": 0.5}],
