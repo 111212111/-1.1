@@ -90,6 +90,28 @@ class StockFieldExtractorTest {
     }
 
     @Test
+    fun extractsOrderBookHandCountsWithoutTreatingPricesAsSizes() {
+        val items = listOf(
+            detection("买一", 200, 100), detection("10.48", 280, 100), detection("751", 360, 100),
+            detection("卖一", 200, 130), detection("10.52", 280, 130), detection("30", 360, 130)
+        )
+        val (fields, _) = extractor.extract(items, 500, 300)
+        assertEquals(listOf("751"), fields.bidVolumesHands)
+        assertEquals(listOf("30"), fields.askVolumesHands)
+    }
+
+    @Test
+    fun extractsInlineOrderBookHandCounts() {
+        val items = listOf(
+            detection("买一 10.48 751手", 200, 100),
+            detection("卖一 10.52 30手", 200, 130)
+        )
+        val (fields, _) = extractor.extract(items, 500, 300)
+        assertEquals(listOf("751"), fields.bidVolumesHands)
+        assertEquals(listOf("30"), fields.askVolumesHands)
+    }
+
+    @Test
     fun turnoverAmountIsNotMisreadAsTradingVolume() {
         val items = listOf(detection("成交额", 300, 100), detection("1250万", 390, 100))
         val (fields, _) = extractor.extract(items, 500, 300)
