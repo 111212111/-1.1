@@ -440,12 +440,29 @@ class MainActivity : ComponentActivity() {
                     Locale.getDefault(), chart.optDouble("lineCoverage") * 100,
                     chart.optDouble("barCoverage") * 100
                 ))
+                val samples = chart.optJSONArray("samples") ?: JSONArray()
+                if (samples.length() > 0) {
+                    append("曲线采样（横轴 x；纵轴 y，0 为顶部、1 为底部）：\n")
+                    val previewCount = minOf(16, samples.length())
+                    val indices = (0 until previewCount).map { index ->
+                        if (previewCount == 1) 0 else index * (samples.length() - 1) / (previewCount - 1)
+                    }
+                    indices.forEach { sampleIndex ->
+                        val sample = samples.optJSONObject(sampleIndex) ?: return@forEach
+                        val lineY = if (sample.isNull("lineY")) "缺失" else
+                            "%.3f".format(Locale.getDefault(), sample.optDouble("lineY"))
+                        append("x=%.3f  y=%s  柱高=%.3f  柱色=%s\\n".format(
+                            Locale.getDefault(), sample.optDouble("x"), lineY,
+                            sample.optDouble("barHeight"), sample.optString("barColor")
+                        ))
+                    }
+                }
                 val chartWarnings = chart.optJSONArray("warnings") ?: JSONArray()
                 for (index in 0 until chartWarnings.length()) {
-                    append("曲线提示：" + chartWarnings.optString(index) + "\n")
+                    append("曲线提示：" + chartWarnings.optString(index) + "\\n")
                 }
             }
-            append("\n识别警告（" + warnings.length() + "条）：\n")
+            append("\\n识别警告（" + warnings.length() + "条）：\\n")
             for (index in 0 until warnings.length()) append("• " + warnings.optString(index) + "\n")
         }
         showScrollableDialog("单张截图识别详情", body)
