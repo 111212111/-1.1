@@ -127,12 +127,18 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
     private fun hasHorizontalSupport(
         pixels: IntArray, width: Int, height: Int, x: Int, y: Int, background: Float
     ): Boolean {
-        for (neighborX in intArrayOf(x - 1, x + 1)) {
-            if (neighborX !in 0 until width) continue
-            val top = max(0, y - 2)
-            val bottom = min(height - 1, y + 2)
+        val top = max(0, y - 2)
+        val bottom = min(height - 1, y + 2)
+        val leftX = x - 1
+        if (leftX >= 0) {
             for (neighborY in top..bottom) {
-                if (lineRank(pixels[neighborY * width + neighborX], background) > 0) return true
+                if (lineRank(pixels[neighborY * width + leftX], background) > 0) return true
+            }
+        }
+        val rightX = x + 1
+        if (rightX < width) {
+            for (neighborY in top..bottom) {
+                if (lineRank(pixels[neighborY * width + rightX], background) > 0) return true
             }
         }
         return false
@@ -141,12 +147,18 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
     private fun hasHorizontalBarSupport(
         pixels: IntArray, width: Int, height: Int, x: Int, y: Int, expected: AuctionBarColor
     ): Boolean {
-        for (neighborX in intArrayOf(x - 1, x + 1)) {
-            if (neighborX !in 0 until width) continue
-            val top = max(0, y - 2)
-            val bottom = min(height - 1, y + 2)
+        val top = max(0, y - 2)
+        val bottom = min(height - 1, y + 2)
+        val leftX = x - 1
+        if (leftX >= 0) {
             for (neighborY in top..bottom) {
-                if (barColor(pixels[neighborY * width + neighborX]) == expected) return true
+                if (barColor(pixels[neighborY * width + leftX]) == expected) return true
+            }
+        }
+        val rightX = x + 1
+        if (rightX < width) {
+            for (neighborY in top..bottom) {
+                if (barColor(pixels[neighborY * width + rightX]) == expected) return true
             }
         }
         return false
