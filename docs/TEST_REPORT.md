@@ -164,3 +164,14 @@ The previously pending verification for commit `f9020b7d49165fd93cff0d4e135dcea5
 - Test report artifact: [download from Actions](https://github.com/111212111/-1.1/actions/runs/53239655263/artifacts/18441896962).
 
 This verifies compilation and automated tests for sequential Bitmap decoding and release of each screenshot after recognition. It does not measure peak memory on the target phone, nor verify target-device installation, offline runtime, or real screenshot accuracy.
+
+
+## Complete OCR field evaluation coverage — 2027-01-02
+
+- The evaluator previously compared only 13 of the 24 fields emitted by the per-image `StockFields` result. This could overstate field accuracy by excluding 11 recognized fields.
+- `FIELD_KEYS` now covers all 24 fields emitted by `StockFields`, including volume ratio, auction amount/turnover rate, float market cap, limit-up statistics, next-day fields, trade date, and board labels.
+- Added a regression guard asserting the 24-field coverage and the seven key fields used for key-field accuracy.
+- Source commit: `3db24c808eb93baeaa5040467c7995556cf7a814`.
+- Test commit: `75dcf09d9e586210824b61c34fb36e3ed34e77d2`.
+- GitHub Actions verification is pending for the test commit. Until it passes, this evaluator change is not marked verified.
+- This corrects metric coverage; it does not itself measure OCR accuracy. Genuine annotated screenshots from both supported apps are still required for any real-world accuracy result.
