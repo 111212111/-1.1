@@ -184,3 +184,14 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 - Verified workflow stages: Python OCR-evaluation tests, Android unit tests, PP-OCRv6 Tiny/Small model asset retrieval, AAR release build, Demo APK build, and artifact uploads.
 - Build artifact: [stock-ocr-android-build](https://github.com/111212111/-1.1/actions/runs/53258174820/artifacts/18449701455). Test reports: [stock-ocr-test-reports](https://github.com/111212111/-1.1/actions/runs/53258174820/artifacts/18449099612).
 - This confirms CI/build integration for the current branch. It does not establish genuine screenshot field accuracy, chart accuracy, target-phone runtime, or the 99%+ acceptance threshold. Human-annotated screenshots from both supported apps and target-device validation remain outstanding.
+
+## Edge-scan regression verification — 2027-01-02
+
+- Latest source branch: `feat/android-stock-ocr`
+- Edge fixture correction commit: `4a679629a3fd273b6e1a49ca32807d87460a38a7`.
+- GitHub Actions run: [53258840285](https://github.com/111212111/-1.1/actions/runs/53258840285) — **success**.
+- The earlier failing fixture drew the yellow curve through the same edge pixels later overwritten by red/green bars, making the strict curve-coverage assertion invalid for that synthetic image. The fixture now places the curve above the bars; the production coverage threshold was not weakened.
+- Verified workflow steps: Python OCR evaluation, Android unit tests, PP-OCRv6 Tiny/Small model asset retrieval, AAR release build, Demo APK build, and artifact uploads all succeeded.
+- Build artifact: [stock-ocr-android-build](https://github.com/111212111/-1.1/actions/runs/53258840285/artifacts/18449529535) (133,398,555 bytes; contains the workflow's APK/AAR outputs).
+- Test report artifact: [stock-ocr-test-reports](https://github.com/111212111/-1.1/actions/runs/53258840285/artifacts/18449479289).
+- This is cloud CI and synthetic regression verification only. Genuine screenshot accuracy, on-device inference, offline runtime, latency, and the 99%+ acceptance target remain unverified.
