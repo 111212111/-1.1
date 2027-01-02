@@ -126,3 +126,16 @@ This remains a **cloud build and unit-test verification only**. No target-phone 
 - Historical per-image details now show up to 16 evenly distributed normalized curve samples, including x/y coordinates, bar height, and bar color, in addition to chart coverage and warnings.
 - This run verifies compilation and synthetic/unit-test behavior only. It does not verify genuine Tonghuashun/East Money screenshots, phone installation/runtime, offline behavior on the target phone, or the 99%+ real-screenshot acceptance threshold.
 - Artifact sizes reported by GitHub: Android build bundle 133,357,674 bytes; test-report bundle 13,295 bytes. These are ZIP artifact sizes, not installed APK sizes.
+
+
+## Duplicate auction-chart warning display fix — 2027-01-02
+
+- Source branch: `feat/android-stock-ocr`
+- Source commit: `e6387dc19fcb0202360dd580260c6727b61c66b0`
+- GitHub Actions run: [53238955744](https://github.com/111212111/-1.1/actions/runs/53238955744) — **success**.
+- Python OCR-evaluation regression suite: **11 tests passed**.
+- Android unit-test task completed successfully.
+- PP-OCRv6 model assets were fetched; `:ocr-sdk:assembleRelease` and `:app:assembleDebug` completed successfully.
+- Build and test-report artifacts were uploaded: [Android build bundle](https://github.com/111212111/-1.1/actions/runs/53238955744/artifacts/18441771456) (133,360,695 bytes) and [test reports](https://github.com/111212111/-1.1/actions/runs/53238955744/artifacts/18440539946) (13,296 bytes). These are downloadable ZIP bundles, not the installed APK size.
+- History detail now presents auction-chart warnings in the dedicated curve-warning section and excludes duplicate copies from the general warning list.
+- Verification scope remains cloud compilation and automated tests. Genuine Tonghuashun/East Money screenshot accuracy, target-phone installation/runtime, offline inference on the target phone, and the 99%+ acceptance threshold remain unverified.
