@@ -67,6 +67,33 @@ class StockOcrAggregatorTest {
     }
 
     @Test
+    fun missingMorningOrderBookDoesNotFallBackToClosingScreenshot() {
+        val morning = result(
+            id = "morning",
+            fields = StockFields(stockCode = "000001", stockName = "平安银行"),
+            phase = StockImagePhase.MORNING
+        )
+        val close = result(
+            id = "close",
+            fields = StockFields(
+                stockCode = "000001",
+                stockName = "平安银行",
+                bidPrices = listOf("99.99"),
+                askPrices = listOf("99.98"),
+                bidVolumesHands = listOf("9999"),
+                askVolumesHands = listOf("8888")
+            ),
+            phase = StockImagePhase.CLOSE
+        )
+        val record = StockOcrAggregator.aggregate(listOf(morning, close)).single()
+        val metrics = StockDerivedFields.orderBook(record.fields)
+        assertEquals(null, metrics.bestBidAmountWan)
+        assertEquals(null, metrics.bestAskAmountWan)
+        assertEquals(null, metrics.bidAskRatio)
+        assertEquals(null, metrics.bidAskAmountDifferenceWan)
+    }
+
+    @Test
     fun orderBookMetricsAlwaysComeFromMorningScreenshotPhase() {
         val morning = result(
             id = "morning",
