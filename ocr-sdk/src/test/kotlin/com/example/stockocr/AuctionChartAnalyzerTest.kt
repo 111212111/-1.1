@@ -47,6 +47,18 @@ class AuctionChartAnalyzerTest {
         assertTrue(resumed.any { (it.lineY ?: 0f) > 0.6f })
     }
 
+    @Test fun warnsWhenCurveHasLongContinuousMissingSegmentEvenWithHighOverallCoverage() {
+        val w = 120; val h = 50
+        val pixels = IntArray(w * h) { 0xff202020.toInt() }
+        // The trace is present over most of the chart, but a sustained blank
+        // interval must still be reported as incomplete.
+        for (x in 0 until 42) pixels[10 * w + x] = 0xffffff00.toInt()
+        for (x in 66 until w) pixels[28 * w + x] = 0xffffff00.toInt()
+        val trace = analyzer.analyzePixels(pixels, w, h, region)
+        assertTrue(trace.lineCoverage > 0.7f)
+        assertTrue(trace.warnings.any { it.contains("连续缺失区段") })
+    }
+
     @Test fun detectsRedAndGreenVerticalBars() {
         val w = 40; val h = 30
         val pixels = IntArray(w * h) { 0xff202020.toInt() }
