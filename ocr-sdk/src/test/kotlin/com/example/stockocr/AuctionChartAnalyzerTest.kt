@@ -23,7 +23,7 @@ class AuctionChartAnalyzerTest {
         val w = 80; val h = 40
         val pixels = IntArray(w * h) { 0xff202020.toInt() }
         for (x in 0 until w) {
-            if (x !in 20..21) pixels[10 * w + x] = 0xffffff00.toInt()
+            if (x !in 20..25) pixels[10 * w + x] = 0xffffff00.toInt()
         }
         // A disconnected yellow UI mark must not be mistaken for the curve.
         pixels[30 * w + 20] = 0xffffff00.toInt()
