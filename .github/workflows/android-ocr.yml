@@ -65,10 +65,12 @@ jobs:
         run: |
           if [[ ! -s ocr-sdk/src/main/assets/models/tiny/det.onnx ||
                 ! -s ocr-sdk/src/main/assets/models/tiny/rec.onnx ||
+                ! -s ocr-sdk/src/main/assets/models/tiny/rec-inference.yml ||
+                ! -s ocr-sdk/src/main/assets/models/tiny/charset.txt ||
                 ! -s ocr-sdk/src/main/assets/models/small/det.onnx ||
                 ! -s ocr-sdk/src/main/assets/models/small/rec.onnx ||
-                ! -s ocr-sdk/src/main/assets/models/tiny/rec-inference.yml ||
-                ! -s ocr-sdk/src/main/assets/models/small/rec-inference.yml ]]; then
+                ! -s ocr-sdk/src/main/assets/models/small/rec-inference.yml ||
+                ! -s ocr-sdk/src/main/assets/models/small/charset.txt ]]; then
             bash scripts/fetch_models.sh
           else
             echo "Using cached PP-OCRv6 Tiny and Small model assets"
