@@ -202,18 +202,17 @@ internal class StockFieldExtractor {
             .firstOrNull()?.let(::normalizeNumber)
 
     private fun sidePrices(lines: List<OcrLine>, labels: List<String>): List<String?> =
-        lines.map { line ->
+        lines.filter { line ->
+            val text = normalize(line.text)
+            labels.any(text::contains)
+        }.take(5).map { line ->
             val normalizedLine = normalize(line.text)
             val label = labels.sortedByDescending { it.length }
                 .firstOrNull(normalizedLine::contains) ?: return@map null
-            val labelItem = line.items.firstOrNull { normalize(it.text).contains(label) }
-
-            // OCR may keep "买1 10.48" in one box, or split the label and
-            // price into adjacent boxes. In either case, never parse the
-            // numeric "1" in 买1/卖1 as the quoted price.
-            val inlineSource = normalize(labelItem?.text ?: line.text)
+            val labelDetection = line.items.firstOrNull { normalize(it.text).contains(label) }
+            val inlineSource = normalize(labelDetection?.text ?: line.text)
             val inlineValue = number.find(inlineSource.substringAfter(label))?.value
-            val value = inlineValue ?: labelItem?.let { labelBox ->
+            val value = inlineValue ?: labelDetection?.let { labelBox ->
                 line.items.asSequence()
                     .filter { it.left >= labelBox.right }
                     .sortedBy { it.left }
@@ -222,15 +221,16 @@ internal class StockFieldExtractor {
             }
             value?.let(::normalizeNumber)
         }
-            .filterIndexed { index, _ -> index < 5 }
 
     /**
-     * Extract order-book sizes in hands. The first numeric token after a side
-     * label is the quoted price; the next token is the displayed hand count.
-     * Explicit 手 units are preferred. Missing sizes remain absent, never guessed.
+     * Extract the size paired with each labelled order-book row. Keep null
+     * placeholders so a missing first level cannot shift level two into level one.
      */
     private fun sideVolumesHands(lines: List<OcrLine>, labels: List<String>): List<String?> =
-        lines.map { line ->
+        lines.filter { line ->
+            val text = normalize(line.text)
+            labels.any(text::contains)
+        }.take(5).map { line ->
             val text = normalize(line.text)
             val label = labels.sortedByDescending { it.length }
                 .firstOrNull(text::contains) ?: return@map null
@@ -239,12 +239,11 @@ internal class StockFieldExtractor {
                 val inline = normalize(labelItem.text).substringAfter(label)
                 val inlineTokens = quantity.findAll(inline).map { it.value }.toList()
                 if (inlineTokens.size >= 2) inlineTokens else {
-                    val following = line.items.asSequence()
+                    line.items.asSequence()
                         .filter { it.left >= labelItem.right }
                         .sortedBy { it.left }
                         .mapNotNull { item -> quantity.find(normalize(item.text))?.value }
                         .toList()
-                    following
                 }
             } else {
                 quantity.findAll(text.substringAfter(label)).map { it.value }.toList()
@@ -252,7 +251,7 @@ internal class StockFieldExtractor {
             val sizeToken = tokens.getOrNull(1) ?: return@map null
             val numeric = number.find(sizeToken)?.value ?: return@map null
             normalizeNumber(numeric)
-        }.take(5)
+        }
 
     private fun quantityTextNearLabel(lines: List<OcrLine>, labels: List<String>): String? {
         for (line in lines) {
