@@ -58,7 +58,14 @@ def finite_number(value: Any) -> float | None:
 
 def nearest_chart_sample(samples: list[dict], x: float) -> dict | None:
     valid = [sample for sample in samples if finite_number(sample.get("x")) is not None]
-    return min(valid, key=lambda sample: abs(float(sample["x"]) - x)) if valid else None
+    if not valid:
+        return None
+    nearest = min(valid, key=lambda sample: abs(float(sample["x"]) - x))
+    # The analyzer emits approximately uniform bucket-center samples. Do not
+    # reuse a distant sample to score an annotated point inside a missing span.
+    # A half-bucket tolerance allows normal center rounding but rejects gaps.
+    tolerance = 0.55 / len(valid)
+    return nearest if abs(float(nearest["x"]) - x) <= tolerance else None
 
 
 def evaluate_chart(expected: dict | None, predicted: dict | None) -> dict:
