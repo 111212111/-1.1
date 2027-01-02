@@ -27,6 +27,37 @@ class StockFieldExtractorTest {
     }
 
     @Test
+    fun extractsStockCodeSplitAcrossAdjacentOcrBoxes() {
+        val items = listOf(
+            detection("西安饮食", 20, 20),
+            detection("000", 160, 20),
+            detection("721", 195, 20)
+        )
+        val (fields, warnings) = extractor.extract(items, 500, 300)
+        assertEquals("000721", fields.stockCode)
+        assertEquals(false, warnings.contains("未识别到有效的 6 位 A 股代码"))
+    }
+
+    @Test
+    fun rejectsNonAshareSixDigitPrefixes() {
+        val (fields, warnings) = extractor.extract(
+            listOf(detection("800000", 20, 20)), 500, 300
+        )
+        assertEquals(null, fields.stockCode)
+        assertEquals(true, warnings.contains("未识别到有效的 6 位 A 股代码"))
+    }
+
+    @Test
+    fun recoversPercentWhenOcrOmitsPercentGlyph() {
+        val items = listOf(
+            detection("涨跌幅", 20, 100),
+            detection("5.79", 100, 100)
+        )
+        val (fields, _) = extractor.extract(items, 500, 300)
+        assertEquals("5.79%", fields.changePercent)
+    }
+
+    @Test
     fun doesNotInventFieldsWhenTextIsMissing() {
         val (fields, warnings) = extractor.extract(listOf(detection("自选股", 10, 10)), 300, 200)
         assertEquals(null, fields.stockCode)
