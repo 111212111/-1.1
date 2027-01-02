@@ -5,7 +5,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ASSET_DIR="$ROOT/ocr-sdk/src/main/assets/models"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
-DICT_BASE="https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/dict"
+PADDLEOCR_SOURCE_COMMIT="5cf92330404ea5860077b488557bdce2268e980e"
+DICT_BASE="https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/${PADDLEOCR_SOURCE_COMMIT}/ppocr/utils/dict"
 
 fetch_model() {
   local profile="$1"
