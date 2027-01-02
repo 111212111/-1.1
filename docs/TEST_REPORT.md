@@ -223,3 +223,15 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 - Source commits: `443e9d59ec63bf824b9ef7ff431d1b09f335829e` and `d2dd12a3dcc5398b18dd2effd5ef8b81b081141a`.
 - GitHub Actions run [53261284426](https://github.com/111212111/-1.1/actions/runs/53261284426) is pending. Compilation and CI verification are not yet confirmed.
 - No dedicated SQLite migration instrumentation test has run. CI can verify Kotlin compilation and existing SDK tests, but interrupted-process migration behavior still needs device-level validation.
+
+
+## Field-evidence confidence and Tiny-to-Small fallback — 2027-01-02
+
+- Replaced the confidence text component based on the mean of every OCR detection with a field-evidence score.
+- Only recognized stock identity in the header, known quote/order-book labels, and their closest adjacent numeric values contribute to the OCR text-confidence component. Unrelated navigation labels and chart-axis text are excluded.
+- The existing 70% evidence-confidence / 30% seven-key-field coverage weighting and configured fallback threshold are unchanged; no threshold was tuned without real annotated evidence.
+- Tiny-to-Small fallback uses the same scorer for both model outputs, so model selection is based on relevant stock-field evidence rather than unrelated screen text.
+- Added unit tests covering low-confidence field evidence, unrelated high-confidence UI/chart text, top-header navigation noise, and empty detections.
+- Source commits: `9dc4ece63818c28d1755c87bc053061a36f853e7`, `c98e9e892de388a221ed3876350f32737b7f78cd`, `558a9ff7c38322a2f964b113a4a2633d318a799a`, `765c0c88b711be53ac4657cd84ac805e02385532`, and `44749d35972e115da906c1e0e75386e3f566309f`.
+- Verification status: awaiting a fresh GitHub Actions run for the latest source commit. The preceding history-migration build succeeded in run [53261284426](https://github.com/111212111/-1.1/actions/runs/53261284426), but that run predates this confidence-scoring change and does not verify it.
+- This is a deterministic confidence-scoring regression suite, not a measured real-screenshot accuracy result. The 99%+ acceptance target remains unverified.
