@@ -11,12 +11,13 @@ def labeled(image_id, **overrides):
 
 class EvaluatorTests(unittest.TestCase):
     def test_field_catalog_covers_all_engine_output_fields(self):
-        self.assertEqual(len(FIELD_KEYS), 24)
+        self.assertEqual(len(FIELD_KEYS), 26)
         self.assertTrue({
             "volumeRatio", "auctionAmountWan", "auctionTurnoverRate",
             "floatMarketCapYi", "limitUpSealSuccessRate", "limitUpCountOneYear",
             "nextDayOpenChangePercent", "nextDayCloseChangePercent",
             "tradeDate", "isFirstBoard", "boardHeight",
+            "bidVolumesHands", "askVolumesHands",
         }.issubset(set(FIELD_KEYS)))
         self.assertEqual(set(KEY_FIELD_KEYS), {
             "stockCode", "lastPrice", "changePercent", "openPrice",
