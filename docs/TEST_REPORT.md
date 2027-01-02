@@ -212,3 +212,14 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 - Percentage extraction now accepts a numeric value when the OCR engine drops the percent glyph, because the adjacent field label supplies the unit. It rejects a candidate if another known percentage-field label appears before that number.
 - Added unit tests for a split `000721` code, an unsupported `500000` prefix, and a missing percent glyph.
 - GitHub Actions has not yet returned a run for these commits. The changes are committed but remain unverified by CI until a run completes.
+
+
+## Legacy history migration integrity — 2027-01-02
+
+- Legacy SharedPreferences history migration now imports all rows and writes its authoritative migration marker in one SQLite transaction.
+- Any malformed row or SQLite insert failure rolls back the complete import. The legacy preference is not removed until the transaction commits.
+- A SQLite-side marker makes retry safe if the app is interrupted after the database commit but before SharedPreferences cleanup; rows are not imported twice.
+- History read/migration failures are shown in the Demo UI instead of being silently presented as an empty history list.
+- Source commits: `443e9d59ec63bf824b9ef7ff431d1b09f335829e` and `d2dd12a3dcc5398b18dd2effd5ef8b81b081141a`.
+- GitHub Actions run [53261284426](https://github.com/111212111/-1.1/actions/runs/53261284426) is pending. Compilation and CI verification are not yet confirmed.
+- No dedicated SQLite migration instrumentation test has run. CI can verify Kotlin compilation and existing SDK tests, but interrupted-process migration behavior still needs device-level validation.
