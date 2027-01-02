@@ -192,15 +192,27 @@ internal class StockFieldExtractor {
             .firstOrNull()?.let(::normalizeNumber)
 
     private fun sidePrices(lines: List<OcrLine>, labels: List<String>): List<String> =
-        lines.asSequence()
-            .filter { line -> labels.any { normalize(line.text).contains(it) } }
-            .mapNotNull { line ->
-                line.items.sortedBy { it.left }.asSequence()
+        lines.mapNotNull { line ->
+            val normalizedLine = normalize(line.text)
+            val label = labels.sortedByDescending { it.length }
+                .firstOrNull(normalizedLine::contains) ?: return@mapNotNull null
+            val labelItem = line.items.firstOrNull { normalize(it.text).contains(label) }
+
+            // OCR may keep "买1 10.48" in one box, or split the label and
+            // price into adjacent boxes. In either case, never parse the
+            // numeric "1" in 买1/卖1 as the quoted price.
+            val inlineSource = normalize(labelItem?.text ?: line.text)
+            val inlineValue = number.find(inlineSource.substringAfter(label))?.value
+            val value = inlineValue ?: labelItem?.let { labelBox ->
+                line.items.asSequence()
+                    .filter { it.left >= labelBox.right }
+                    .sortedBy { it.left }
                     .mapNotNull { number.find(normalize(it.text))?.value }
-                    .firstOrNull()?.let(::normalizeNumber)
+                    .firstOrNull()
             }
+            value?.let(::normalizeNumber)
+        }
             .take(5)
-            .toList()
 
     private fun quantityTextNearLabel(lines: List<OcrLine>, labels: List<String>): String? {
         for (line in lines) {
