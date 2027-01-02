@@ -1,6 +1,6 @@
 import unittest
 
-from evaluate import FIELD_KEYS, KEY_FIELD_KEYS, evaluate, evaluate_chart, field_text
+from evaluate import FIELD_KEYS, KEY_FIELD_KEYS, evaluate, evaluate_chart, field_text, format_accuracy
 
 
 def labeled(image_id, **overrides):
@@ -53,6 +53,10 @@ class EvaluatorTests(unittest.TestCase):
         predictions = [{"id": "one", "fields": labeled("one", bidPrices=["10.1"])["fields"]}]
         metrics = evaluate(labels, predictions)
         self.assertEqual(metrics["per_field"]["bidPrices"], [1, 0])
+
+    def test_empty_accuracy_denominator_is_reported_as_not_annotated(self):
+        self.assertEqual(format_accuracy(0, 0), "N/A (0 annotated)")
+        self.assertEqual(format_accuracy(1, 2), "1/2 (50.00%)")
 
     def test_unannotated_fields_are_excluded_from_accuracy_denominators(self):
         labels = [{"id": "partial", "fields": {"stockCode": "000001", "lastPrice": None}}]
