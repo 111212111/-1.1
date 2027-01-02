@@ -47,6 +47,20 @@ class AuctionChartAnalyzerTest {
         assertTrue(green.barHeight > red.barHeight)
     }
 
+    @Test fun ignoresShortIsolatedRedGreenUiMarks() {
+        val w = 40; val h = 30
+        val pixels = IntArray(w * h) { 0xff202020.toInt() }
+        // Two-pixel colored marks can come from labels or small UI icons,
+        // but are too short to be treated as auction volume bars.
+        pixels[8 * w + 8] = 0xffff2020.toInt()
+        pixels[9 * w + 8] = 0xffff2020.toInt()
+        pixels[12 * w + 24] = 0xff20dd20.toInt()
+        pixels[13 * w + 24] = 0xff20dd20.toInt()
+        val trace = analyzer.analyzePixels(pixels, w, h, region)
+        assertEquals(0f, trace.barCoverage, 0f)
+        assertTrue(trace.samples.all { it.barColor == AuctionBarColor.NONE })
+    }
+
     @Test fun ignoresNeutralGridOnLightBackground() {
         val w = 40; val h = 20
         val pixels = IntArray(w * h) { 0xffffffff.toInt() }
