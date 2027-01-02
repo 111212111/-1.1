@@ -58,7 +58,7 @@ The evaluator matches each annotation to the nearest predicted x sample and repo
 
 ## Demo app history
 
-Recognition batches are stored locally on the device. The history list summarizes the batch, and its detail view can display all 36 TSV columns for each stock or inspect individual screenshots, including recognized text boxes, confidence, Tiny/Small fallback usage, auction-chart trace coverage, and warnings. A historical batch can be switched back to its TSV or JSON output; both formats can be shared from the main screen, including after opening a historical batch. TSV is also displayed directly in the app and is not restricted to a file export. No server or screenshot upload is used.
+Recognition batches are stored locally on the device. The history list summarizes the batch, and its detail view can display all 36 TSV columns for each stock or inspect individual screenshots, including recognized text boxes, confidence, Tiny/Small fallback usage, auction-chart trace coverage, and warnings. A historical batch can be switched back to its TSV or JSON output; both formats can be shared from the main screen, including after opening a historical batch. TSV is also displayed directly in the app and is not restricted to a file export. No server or screenshot upload is used. If a history database write fails after inference, the current OCR result is still shown and remains shareable; the app separately reports that the history copy was not saved.
 
 
 ### Auction bar bucket color ambiguity
