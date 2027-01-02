@@ -82,8 +82,8 @@ data class StockFields(
     val previousClose: String? = null,
     val volume: String? = null,
     val turnover: String? = null,
-    val bidPrices: List<String> = emptyList(),
-    val askPrices: List<String> = emptyList(),
+    val bidPrices: List<String?> = emptyList(),
+    val askPrices: List<String?> = emptyList(),
     val auctionTime: String? = null,
     val volumeRatio: String? = null,
     val auctionAmountWan: String? = null,
@@ -96,8 +96,8 @@ data class StockFields(
     val tradeDate: String? = null,
     val isFirstBoard: String? = null,
     val boardHeight: String? = null,
-    val bidVolumesHands: List<String> = emptyList(),
-    val askVolumesHands: List<String> = emptyList()
+    val bidVolumesHands: List<String?> = emptyList(),
+    val askVolumesHands: List<String?> = emptyList()
 )
 
 data class StockOcrStockRecord(
