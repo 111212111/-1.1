@@ -29,6 +29,7 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
         var lineCount = 0
         var barCount = 0
         var previousY: Int? = null
+        var missingCurveColumns = 0
 
         for (x in 0 until width) {
             var chosenY: Int? = null
@@ -74,7 +75,17 @@ internal class AuctionChartAnalyzer(private val maximumSamples: Int = 240) {
             }
             maxRed = max(maxRed, redRun)
             maxGreen = max(maxGreen, greenRun)
-            if (chosenY != null) { lineCount++; previousY = chosenY }
+            if (chosenY != null) {
+                lineCount++
+                previousY = chosenY
+                missingCurveColumns = 0
+            } else {
+                // Do not let one early curve segment permanently suppress the
+                // trace after a genuine gap or a large vertical discontinuity.
+                // A short gap keeps continuity; three missing columns release it.
+                missingCurveColumns++
+                if (missingCurveColumns >= 3) previousY = null
+            }
             val color = when {
                 maxRed >= 3 && maxRed > maxGreen -> AuctionBarColor.RED
                 maxGreen >= 3 && maxGreen > maxRed -> AuctionBarColor.GREEN

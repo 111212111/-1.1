@@ -34,6 +34,19 @@ class AuctionChartAnalyzerTest {
         assertTrue(gapSamples.all { it.lineY == null })
     }
 
+
+    @Test fun resumesCurveTrackingAfterLongGapAtNewVerticalLevel() {
+        val w = 100; val h = 50
+        val pixels = IntArray(w * h) { 0xff202020.toInt() }
+        for (x in 0 until 40) pixels[10 * w + x] = 0xffffff00.toInt()
+        // A real chart trace resumes after a blank span at a new y coordinate.
+        for (x in 48 until w) pixels[32 * w + x] = 0xffffff00.toInt()
+        val trace = analyzer.analyzePixels(pixels, w, h, region)
+        val resumed = trace.samples.filter { it.x > 0.5f }
+        assertTrue(resumed.isNotEmpty())
+        assertTrue(resumed.any { (it.lineY ?: 0f) > 0.6f })
+    }
+
     @Test fun detectsRedAndGreenVerticalBars() {
         val w = 40; val h = 30
         val pixels = IntArray(w * h) { 0xff202020.toInt() }
