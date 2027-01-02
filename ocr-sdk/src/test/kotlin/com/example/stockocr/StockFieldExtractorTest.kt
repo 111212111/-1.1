@@ -58,6 +58,28 @@ class StockFieldExtractorTest {
     }
 
     @Test
+    fun recoversPercentWhenLabelAndValueBoxesHaveSlightlyDifferentBaselines() {
+        val items = listOf(
+            detection("涨跌幅", 20, 100),
+            detection("5.79%", 100, 114)
+        )
+        val (fields, warnings) = extractor.extract(items, 500, 300)
+        assertEquals("5.79%", fields.changePercent)
+        assertEquals(false, warnings.contains("未识别到涨跌幅"))
+    }
+
+    @Test
+    fun doesNotBorrowPercentAcrossAnInterveningFieldLabel() {
+        val items = listOf(
+            detection("涨跌幅", 20, 100),
+            detection("换手率", 100, 100),
+            detection("2.60%", 180, 114)
+        )
+        val (fields, _) = extractor.extract(items, 500, 300)
+        assertEquals(null, fields.changePercent)
+    }
+
+    @Test
     fun doesNotInventFieldsWhenTextIsMissing() {
         val (fields, warnings) = extractor.extract(listOf(detection("自选股", 10, 10)), 300, 200)
         assertEquals(null, fields.stockCode)
