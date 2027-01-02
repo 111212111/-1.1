@@ -37,8 +37,14 @@ class AuctionChartAnalyzerTest {
     @Test fun detectsRedAndGreenVerticalBars() {
         val w = 40; val h = 30
         val pixels = IntArray(w * h) { 0xff202020.toInt() }
-        for (y in 10 until 25) pixels[y * w + 8] = 0xffff2020.toInt()
-        for (y in 5 until 25) pixels[y * w + 24] = 0xff20dd20.toInt()
+        for (y in 10 until 25) {
+            pixels[y * w + 8] = 0xffff2020.toInt()
+            pixels[y * w + 9] = 0xffff2020.toInt()
+        }
+        for (y in 5 until 25) {
+            pixels[y * w + 24] = 0xff20dd20.toInt()
+            pixels[y * w + 25] = 0xff20dd20.toInt()
+        }
         val trace = analyzer.analyzePixels(pixels, w, h, region)
         assertTrue(trace.barCoverage > 0f)
         val red = trace.samples.first { it.barColor == AuctionBarColor.RED }
@@ -56,6 +62,17 @@ class AuctionChartAnalyzerTest {
         pixels[9 * w + 8] = 0xffff2020.toInt()
         pixels[12 * w + 24] = 0xff20dd20.toInt()
         pixels[13 * w + 24] = 0xff20dd20.toInt()
+        val trace = analyzer.analyzePixels(pixels, w, h, region)
+        assertEquals(0f, trace.barCoverage, 0f)
+        assertTrue(trace.samples.all { it.barColor == AuctionBarColor.NONE })
+    }
+
+    @Test fun ignoresIsolatedTallRedGreenUiLines() {
+        val w = 40; val h = 30
+        val pixels = IntArray(w * h) { 0xff202020.toInt() }
+        // Tall but one-pixel-wide UI separators should not count as volume bars.
+        for (y in 5 until 27) pixels[y * w + 8] = 0xffff2020.toInt()
+        for (y in 3 until 25) pixels[y * w + 24] = 0xff20dd20.toInt()
         val trace = analyzer.analyzePixels(pixels, w, h, region)
         assertEquals(0f, trace.barCoverage, 0f)
         assertTrue(trace.samples.all { it.barColor == AuctionBarColor.NONE })
