@@ -115,6 +115,34 @@ class StockFieldExtractorTest {
     }
 
     @Test
+    fun readsEachPercentageFromItsOwnLabelWhenSeveralShareOneRow() {
+        val items = listOf(
+            detection("涨跌幅", 20, 100),
+            detection("+1.25%", 100, 100),
+            detection("换手率", 190, 100),
+            detection("2.60%", 270, 100),
+            detection("振幅", 360, 100),
+            detection("3.80%", 430, 100)
+        )
+        val (fields, _) = extractor.extract(items, 600, 300)
+        assertEquals("1.25%", fields.changePercent)
+        assertEquals("2.6%", fields.auctionTurnoverRate)
+    }
+
+    @Test
+    fun doesNotBorrowPercentageThatAppearsBeforeTheRequestedLabel() {
+        val items = listOf(
+            detection("换手率", 20, 100),
+            detection("2.60%", 100, 100),
+            detection("涨跌幅", 190, 100),
+            detection("+1.25%", 270, 100)
+        )
+        val (fields, _) = extractor.extract(items, 600, 300)
+        assertEquals("1.25%", fields.changePercent)
+        assertEquals("2.6%", fields.auctionTurnoverRate)
+    }
+
+    @Test
     fun extractsDateAndExplicitBoardLabelsWithoutGuessing() {
         val items = listOf(
             detection("2027年1月2日", 10, 10),
