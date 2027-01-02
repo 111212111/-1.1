@@ -168,8 +168,8 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 
 ## Complete OCR field evaluation coverage — 2027-01-02
 
-- The evaluator previously compared only 13 of the 24 fields emitted by the per-image `StockFields` result. This could overstate field accuracy by excluding 11 recognized fields.
-- `FIELD_KEYS` now covers all 24 fields emitted by `StockFields`, including volume ratio, auction amount/turnover rate, float market cap, limit-up statistics, next-day fields, trade date, and board labels.
+- The evaluator initially compared only 13 of the then-current 24 fields emitted by the per-image `StockFields` result, which could overstate field accuracy.
+- The current `StockFields` model has 26 fields, including bid/ask level volumes. `FIELD_KEYS` covers all 26, and a regression guard checks the seven key fields used for key-field accuracy.
 - Added a regression guard asserting the 24-field coverage and the seven key fields used for key-field accuracy.
 - Source commit: `3db24c808eb93baeaa5040467c7995556cf7a814`.
 - Test commit: `75dcf09d9e586210824b61c34fb36e3ed34e77d2`.
@@ -178,7 +178,7 @@ This verifies compilation and automated tests for sequential Bitmap decoding and
 
 ## Full-field evaluator verification — 2027-01-02
 
-- The evaluator coverage change for all 24 fields emitted by the per-image `StockFields` result is included in the current branch history. The field-coverage guard also checks the seven key fields used for key-field accuracy.
+- The evaluator coverage change for all 26 fields emitted by the current per-image `StockFields` model is included in the current branch history. The field-coverage guard also checks the seven key fields used for key-field accuracy.
 - Latest branch commit: `ef3ca8a4f546223add67ea112f39047fd40c6a6e`.
 - GitHub Actions run: [53258174820](https://github.com/111212111/-1.1/actions/runs/53258174820) — **success**.
 - Verified workflow stages: Python OCR-evaluation tests, Android unit tests, PP-OCRv6 Tiny/Small model asset retrieval, AAR release build, Demo APK build, and artifact uploads.
