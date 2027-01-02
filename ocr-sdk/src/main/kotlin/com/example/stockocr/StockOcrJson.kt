@@ -15,7 +15,14 @@ internal object StockOcrJson {
                     .put("closeChangePercent", stock.closeChangePercent ?: JSONObject.NULL)
                     .put("morningImageIds", JSONArray(stock.morningImageIds))
                     .put("closeImageIds", JSONArray(stock.closeImageIds))
-                    .put("warnings", JSONArray(stock.warnings)))
+                    .put("warnings", JSONArray(stock.warnings))
+                    .put("orderBookDerived", JSONObject().apply {
+                        val metrics = StockDerivedFields.orderBook(stock.fields)
+                        put("bestBidAmountWan", metrics.bestBidAmountWan ?: JSONObject.NULL)
+                        put("bestAskAmountWan", metrics.bestAskAmountWan ?: JSONObject.NULL)
+                        put("bidAskRatio", metrics.bidAskRatio ?: JSONObject.NULL)
+                        put("bidAskAmountDifferenceWan", metrics.bidAskAmountDifferenceWan ?: JSONObject.NULL)
+                    }))
             }
         })
         .put("results", JSONArray().apply {
